@@ -5,7 +5,7 @@ import { createTruck, createTaxi, createBus, createPoliceCar } from '../objects/
 import { attachBusLine } from '../npcs/violet.js';      // le métier de Violet (la ligne de bus) est dans sa fiche
 import { attachPolice } from '../npcs/leon.js';         // le métier de Leon (la patrouille) est dans sa fiche
 import { createRideMenu } from '../npcs/oliver.js';     // le métier d'Oliver (le menu de destination du taxi) est dans sa fiche
-import { SEA, getShared, WORK_SPOT, HOUSE_POS, TER, FAR_Y, createRoadNet } from './monde.js';
+import { SEA, getShared, WORK_SPOT, HOUSE_POS, TER, FAR_Y, CLAIRE, createRoadNet } from './monde.js';
 import { createKit, createHub, createTraffic } from './outils.js';
 import { buildTown } from './town.js';
 import { buildGasStation } from './gasstation.js';
@@ -295,7 +295,25 @@ function roadCanvas() {
   return c;
 }
 
+// Claire City (au nord de la pancarte) : asphalte propre, sans neige, avec lignes blanches
+function roadCanvasClaire() {
+  const S = 256;
+  const c = makeCanvas(S, S), g = c.getContext('2d');
+  g.fillStyle = 'rgb(62,64,70)';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 6000; i++) {                       // grain d'asphalte
+    const v = rnd() < 0.5 ? 255 : 0;
+    g.fillStyle = `rgba(${v},${v},${v},${0.04 + rnd() * 0.07})`;
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  g.fillStyle = 'rgba(235,235,225,0.9)';                 // lignes de bord continues
+  g.fillRect(10, 0, 5, S); g.fillRect(S - 15, 0, 5, S);
+  g.fillStyle = 'rgba(240,215,110,0.95)';                // ligne centrale discontinue
+  for (let y = 0; y < S; y += 64) g.fillRect(S / 2 - 2.5, y + 8, 5, 34);
+  return c;
+}
 const roadCv = roadCanvas();
+const roadCvClaire = roadCanvasClaire();
 const roadEmissive = new THREE.Color(0x14181b).multiplyScalar(EM * 0.6);
 
 // L'immeuble (immeuble.js)
@@ -312,13 +330,59 @@ const roadMat2 = new THREE.MeshStandardMaterial({
   map: makeTex(roadCv, 1, 1, true), color: 0xa8b4c8, roughness: 0.85, emissive: roadEmissive,
   polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40
 });
+const roadMatClaire = new THREE.MeshStandardMaterial({
+  map: makeTex(roadCvClaire, 1, 1, true), color: 0xe4e8ee, roughness: 0.9, emissive: roadEmissive,
+  polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40
+});
 SH.roads.forEach(r => {
   if (r.kind === 'rail') return;                 // la voie ferrée est dessinée par places/bridge.js
   r.geo.computeBoundingSphere();           // sphère exacte : la route n'est plus dessinée quand elle est hors champ
-  const m = new THREE.Mesh(r.geo, roadMat2);
+  // route du nord : enneigée jusqu'à la pancarte, asphalte propre dans Claire City (groupes posés par monde.js)
+  const m = new THREE.Mesh(r.geo, r.geo.groups.length ? [roadMat2, roadMatClaire] : roadMat2);
   m.renderOrder = 1;                       // dessinée après le terrain
   scene.add(m);
 });
+
+// Pancarte de Claire City, de chaque côté de la route du nord, à la frontière des deux mondes.
+// Côté neige (on arrive du sud) : « WELCOME TO CLAIRE CITY » ; côté Claire City (on repart vers le sud) : « SNOWY CITY ».
+(function buildClaireSign() {
+  function face(lines, bg, fg, sub) {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
+    const g = cv.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 384);
+    g.strokeStyle = fg; g.lineWidth = 12; g.strokeRect(18, 18, 988, 348);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (lines.length === 2) {
+      g.font = 'bold 84px Georgia, serif'; g.fillText(lines[0], 512, 130);
+      g.font = 'bold 128px Georgia, serif'; g.fillText(lines[1], 512, 268);
+    } else {
+      g.font = 'bold 150px Georgia, serif'; g.fillText(lines[0], 512, 170);
+      if (sub) { g.font = 'italic 54px Georgia, serif'; g.fillText(sub, 512, 295); }
+    }
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28 });
+  }
+  const mWelcome = face(['WELCOME TO', 'CLAIRE CITY'], '#2f7d3a', '#fbf6e6');
+  const mSnowy = face(['SNOWY CITY'], '#34445e', '#e8f0fa', 'see you soon');
+  const mPost = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+  [-1, 1].forEach(function (side) {
+    const x = CLAIRE.roadX + side * 9, z = CLAIRE.zb;
+    const y0 = SH.walkHeight(x, z);
+    const g = new THREE.Group();
+    [-2.6, 2.6].forEach(function (px) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.9, 8), mPost);
+      post.position.set(px, 1.95, 0); g.add(post);
+    });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.4), mWelcome);      // visible depuis le sud (on arrive de la neige)
+    front.position.set(0, 3.0, 0.06); g.add(front);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.4), mSnowy);         // visible depuis le nord (on quitte Claire City)
+    back.rotation.y = Math.PI; back.position.set(0, 3.0, -0.06); g.add(back);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.6, 0.1), mPost);
+    slab.position.set(0, 3.0, 0); g.add(slab);
+    g.position.set(x, y0, z);
+    scene.add(g);
+  });
+})();
 
 // Carrefours : une plaque d'asphalte unie par-dessus les deux routes
 const patchMat = new THREE.MeshStandardMaterial({
@@ -684,6 +748,7 @@ return {
   taxi: taxi,
   bus: bus,
   isDriving: function () { return !!(truck && truck.isDriving()) || !!(taxi && taxi.isRiding()); },     // dans le bus on MARCHE : ce n'est pas « conduire »
+  canTeleport: function () { return !(bus && bus.isInside()) && !(taxi && taxi.isRiding()) && !(truck && truck.isDriving()); },     // carte : téléportation impossible dans un véhicule
   getMapData: function () { return mapData(); },
 
   update(dt, time) {

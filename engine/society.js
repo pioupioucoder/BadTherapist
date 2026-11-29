@@ -136,11 +136,12 @@ function create() {
         const pf = R.place(from), pt = R.place(placeId);
         actor.dest = placeId;
         actor.busyUntil = now + secs * 1000;
-        actor.travel = { fx: a.x, fz: a.z, tx: b.x, tz: b.z, t0: now, t1: now + secs * 1000, mode: mode, fromId: from, toId: placeId, vis: !(pf && pt && pf.indoor && pt.indoor && !(pf.at && pt.at)) };
+        const mine = actor.travel = { fx: a.x, fz: a.z, tx: b.x, tz: b.z, t0: now, t1: now + secs * 1000, mode: mode, fromId: from, toId: placeId, vis: !(pf && pt && pf.indoor && pt.indoor && !(pf.at && pt.at)) };
         const p = player();
         if (p && p.loc === from && !actor.isPlayer) toast(actor.name + ' leaves.');
         return new Promise(function (resolve) {
             setTimeout(function () {
+                if (actor.travel !== mine) { resolve(); return; }      // trajet annulé ou remplacé entre-temps (ex. téléportation chez elle) : on n'écrase pas sa position
                 actor.loc = placeId; actor.dest = null; actor.busyUntil = 0; actor.travel = null;
                 R.discoverNear(actor);
                 R.save();
@@ -559,14 +560,14 @@ function create() {
     R.addPlace({ id: 'corridor', name: 'the 6th floor corridor', kind: 'room', indoor: true, parent: 'building', floor: 6, x: 0, z: -29 });
     R.addPlace({ id: 'elevator', name: 'the elevator', kind: 'room', indoor: true, parent: 'building', x: 0, z: -29 });
     R.addPlace({ id: 'lobby', name: 'the lobby', kind: 'room', indoor: true, parent: 'building', floor: 0, x: 0, z: -29, desc: 'ground floor, mailboxes, glass front door' });
-    R.addPlace({ id: 'street_front', name: 'the street in front of the building', kind: 'street', x: 0, z: -10, r: 60, desc: 'the road starts here, the taxi is usually parked here' });
+    R.addPlace({ id: 'street_front', name: 'the street in front of the building', kind: 'street', x: 0, z: -10, r: 60, desc: 'snow, the road starts here, the taxi is usually parked here' });
     R.addPlace({ id: 'road', name: 'somewhere on the roads', kind: 'street', x: 0, z: 200, public: false, discoverable: false });
-    R.addPlace({ id: 'therapist_house', name: "Evelyn's house", kind: 'building', x: 245.87, z: 498.38, desc: 'her own house, at the end of the road, with a lit window' });   // l'id est technique (ancien nom) ; ce que voit l'IA, c'est « Evelyn's house »
+    R.addPlace({ id: 'therapist_house', name: 'the small house at the end of the road', kind: 'building', x: 245.87, z: 498.38, desc: 'a quiet house with a lit window' });
     R.addPlace({ id: 'town', name: 'the mountain town', x: 0, z: 1565, r: 150 });
     R.addPlace({ id: 'gas', name: 'the gas station', x: 345, z: 335, r: 60 });
     R.addPlace({ id: 'station', name: 'the train station', x: 925, z: 905, r: 75, desc: 'trains to city B' });
     R.addPlace({ id: 'port', name: 'the port', x: 450, z: 1975, r: 100 });
-    R.addPlace({ id: 'school', name: 'Jean Dumont high school', x: -63.82, z: -5250.58, r: 70, desc: 'the high school, a long way north (about 5 km) at the end of a road leaving from the building' });
+    R.addPlace({ id: 'school', name: 'Jean Dumont high school', x: 400, z: -5250.58, r: 70, desc: 'Jean Dumont high school in Claire City, a long way north (about 5 km) along the road leaving from the building' });
     R.addPlace({ id: 'cityB', name: 'city B', x: 790, z: 1800, r: 150, public: false, discoverable: false, desc: 'library, police, prison; only reachable by train' });
 
     R.addObject({ id: 'bedroom_door', name: 'bedroom door', place: 'bedroom', state: 'closed', actions: { open: { set: 'open' }, close: { set: 'closed' } } });
@@ -600,11 +601,7 @@ function create() {
 
     // Une vieille sauvegarde pouvait la mettre « dans l'immeuble » ou nulle part : elle repart de chez elle
     const evelynActor = R.actor('evelyn');
-    // ⚠ Elle REPREND là où elle était (sa maison comprise). On ne la replace devant l'immeuble que si son lieu sauvegardé n'existe plus
-    // ou si c'est « l'immeuble » (elle n'a pas de corps à l'intérieur). Avant, « therapist_house » était aussi remis à « street_front » :
-    // c'est pour ça qu'elle réapparaissait TOUJOURS devant l'immeuble à chaque chargement. Ne pas le remettre.
-    if (evelynActor && (!R.place(evelynActor.loc) || evelynActor.loc === 'building')) evelynActor.loc = 'street_front';
-    if (evelynActor) evelynActor.home = 'therapist_house';      // sa maison, pas l'immeuble (l'id garde son ancien nom pour ne rien casser ; son NOM, lui, est « Evelyn's house »)
+    if (evelynActor && (!R.place(evelynActor.loc) || evelynActor.loc === 'building')) evelynActor.loc = 'street_front';   // lieu inconnu ou « tout l'immeuble » : elle repart de la rue. Chez elle (therapist_house) elle reste chez elle : sa position exacte vient de bt_evelyn_pos (evelyn-house.js)
 
     // ─── Rencontres : deux personnages au même endroit se connaissent (ils échangent leur numéro) ───
     //     'building' (tout l'immeuble) et 'road' (n'importe où sur les routes) ne comptent pas comme « au même endroit ».

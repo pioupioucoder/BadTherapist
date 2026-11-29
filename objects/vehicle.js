@@ -16,7 +16,7 @@ import { loadMixamoAvatar } from '../avatar-loader.js';
 // Chaque objet renvoyé par createTruck / createTaxi / createBus / createPoliceCar reçoit .id, .type et .owner depuis cette liste.
 //
 // ESSENCE (v2) : tous les véhicules consomment (RANGE_METERS), tombent en panne sèche et se remplissent de trois façons :
-//   • à la station de Lou (places/gasstation.js : v.refuel(litres)) ; • avec un bidon (engine/items.js : le joueur verse un bidon plein dans le véhicule le plus proche) ;
+//   • à la station de Lou (places/gasstation.js : v.refuel(litres)) ; • avec un bidon (world_base.html, section OBJETS : le joueur verse un bidon plein dans le véhicule le plus proche) ;
 //   • l'essence de chaque véhicule est SAUVEGARDÉE (BadTherapist.store -> bt_player_state.misc), donc dans l'export / l'import JSON.
 //   Le taxi refuse une course trop longue pour son réservoir ; le bus et la voiture de police s'arrêtent à sec (leur trajet se termine avec la valeur 'empty').
 // SOLIDITÉ : chaque véhicule a footprint() et collide(x, z, rayon) ; le registre window.BadTherapistVehicles (en bas de la section 0) les relie :
@@ -37,6 +37,8 @@ function tag(v, id, o) { const i = vehicleInfo(id); if (v && i) { v.id = i.id; v
 // ═══════════════════════════════════════════════════════════════════════════
 // 0. REGISTRE + SOLIDITÉ (partagé par tous les véhicules)
 // ═══════════════════════════════════════════════════════════════════════════
+// Un bidon d'essence (objet d'inventaire, voir world_base.html) verse CAN_LITERS litres ; les PNJ en ont aussi dans leur coffre.
+export const CAN_LITERS = 20;
 const _reg = [];                                        // { v, origin }
 function _toast(t) { try { if (window.BadTherapist && window.BadTherapist.toast) window.BadTherapist.toast(t); } catch (e) { /* ignore */ } }
 function _inside(v) { return !!((v.isDriving && v.isDriving()) || (v.isRiding && v.isRiding()) || (v.isInside && v.isInside()) || (v.isCarrying && v.isCarrying())); }
@@ -61,6 +63,7 @@ function registerVehicle(v, o) {
     _reg.push({ v: v, origin: origin });
 }
 if (typeof window !== 'undefined') window.BadTherapistVehicles = {
+    canLiters: CAN_LITERS,
     list: function () { return _reg.map(function (e) { return e.v; }); },
     get: function (id) { const e = _reg.filter(function (q) { return q.v.id === id; })[0]; return e ? e.v : null; },
     // le véhicule le plus proche d'une position MONDE (distance au rectangle du véhicule) ; filter(v) facultatif
@@ -82,6 +85,16 @@ if (typeof window !== 'undefined') window.BadTherapistVehicles = {
             x = r[0] + e.origin.x; z = r[1] + e.origin.z;
         });
         return [x, z];
+    },
+    // CARBURANT DES PNJ : un conducteur appelle planFuel(vehiculeOuId, mètres) avant un trajet. Il reçoit { act: 'ok' | 'cans' | 'restock', need, buy }.
+    //   'cans'    : les bidons du coffre ont déjà été versés dans le réservoir (rien à faire de plus)
+    //   'restock' : pas assez de bidons : il doit attendre ~12 + 5 s par bidon manquant (« il va en acheter »), puis appeler v.tank.restock(buy)
+    planFuel: function (who, meters) {
+        const v = typeof who === 'string' ? this.get(who) : who;
+        if (!v || !v.tank) return { act: 'ok', need: 0, buy: 0 };
+        const pl = v.tank.plan(meters);
+        if (pl.act === 'cans') v.tank.topUp(pl.need);
+        return pl;
     },
     // le joueur à pied (pos = camera.position) : repoussé hors des véhicules (les portes ouvertes du bus restent franchissables)
     pushPlayer: function (pos, rad) {
@@ -117,15 +130,36 @@ export function createTank(o) {
     o = o || {};
     const base = FUEL_TYPES[o.type] || FUEL_TYPES.car;
     const cap = o.cap || base.cap, range = o.rangeMeters || RANGE_METERS;
-    let saved = null;                                      // o.key = nom pour la sauvegarde (le niveau est retrouvé au rechargement)
+    let saved = null, loadedCans = null;                   // o.key = nom pour la sauvegarde (le niveau est retrouvé au rechargement)
     if (o.key) {
         try { const st = window.BadTherapist && window.BadTherapist.store; const v = st ? st.get('fuel_' + o.key, null) : null; if (Number.isFinite(v)) saved = v; } catch (e) { /* rien */ }
         if (saved == null) { try { const v = parseFloat(localStorage.getItem('bt_fuel_' + o.key)); if (Number.isFinite(v)) saved = v; } catch (e) { /* rien */ } }
+        try { const st2 = window.BadTherapist && window.BadTherapist.store; const c = st2 ? st2.get('cans_' + o.key, null) : null; if (Number.isFinite(c)) loadedCans = c; } catch (e) { /* rien */ }
     }
     const t = {
         cap: cap,
         level: o.level != null ? o.level : (saved != null ? Math.min(cap, Math.max(0, saved)) : cap * (0.5 + Math.random() * 0.4)),
         get full() { return t.level >= t.cap - 0.05; },
+        // BIDONS EMBARQUÉS (dans le coffre) : les conducteurs PNJ en ont toujours quelques-uns et s'en servent seuls
+        cans: loadedCans != null ? loadedCans : (o.cans != null ? o.cans : ({ taxi: 2, bus: 2, police: 1 }[o.type] || 0)),
+        // PLAN : combien de bidons faut-il pour faire `meters` mètres ? { act: 'ok' | 'cans' | 'restock', need (L), buy (bidons à aller chercher) }
+        plan: function (meters) {
+            const need = Math.max(0, meters) * t.perMeter * 1.06 + 0.5;
+            if (t.level >= need) return { act: 'ok', need: need, buy: 0 };
+            const avail = t.level + t.cans * CAN_LITERS;
+            if (avail >= need) return { act: 'cans', need: need, buy: 0 };
+            return { act: 'restock', need: need, buy: Math.ceil((need - avail) / CAN_LITERS) };
+        },
+        topUp: function (need) {                           // verse des bidons dans le réservoir jusqu'à `need` litres (ou jusqu'à ce qu'il soit plein) : renvoie le nombre de bidons versés
+            let n = 0;
+            while (t.level < need && t.cans > 0 && t.cap - t.level >= CAN_LITERS * 0.5) { t.cans--; t.level = Math.min(t.cap, t.level + CAN_LITERS); n++; }
+            return n;
+        },
+        autoCan: function () {                             // panne sèche en route : le conducteur verse un bidon (true si possible)
+            if (t.level > 0.001 || t.cans <= 0) return false;
+            t.cans--; t.level = Math.min(t.cap, CAN_LITERS); return true;
+        },
+        restock: function (n) { t.cans += Math.max(0, n) + 1; },   // il est allé en acheter à la station (+1 de réserve)
         perMeter: cap / range,
         get empty() { return t.level <= 0.001; },
         get fraction() { return t.level / t.cap; },
@@ -134,11 +168,11 @@ export function createTank(o) {
         add: function (liters) { t.level = Math.min(t.cap, t.level + liters); return t.level; }
     };
     if (o.key) {                                           // sauvegarde toutes les 2 s si le niveau a bougé
-        let last = t.level;
+        let last = t.level, lastC = t.cans;
         setInterval(function () {
-            if (Math.abs(t.level - last) < 0.01) return;
-            last = t.level;
-            try { const st = window.BadTherapist && window.BadTherapist.store; if (st) st.set('fuel_' + o.key, +t.level.toFixed(2)); } catch (e) { /* rien */ }
+            if (Math.abs(t.level - last) < 0.01 && t.cans === lastC) return;
+            last = t.level; lastC = t.cans;
+            try { const st = window.BadTherapist && window.BadTherapist.store; if (st) { st.set('fuel_' + o.key, +t.level.toFixed(2)); st.set('cans_' + o.key, t.cans); } } catch (e) { /* rien */ }
         }, 2000);
     }
     return t;
@@ -1223,11 +1257,13 @@ const _taxi = (function () {
       if (!pts) { mode = 'parked'; cool = 0.8; return false; }
       P = makePath(pts);
       s = 0;
-      if (tank.level < P.len * tank.perMeter * 1.04) {            // pas assez d'essence pour aller jusque là
-        P = null; mode = 'parked'; cool = 0.8;
-        if (!isAuto) _toast('Not enough fuel for that trip.');
-        try { window.dispatchEvent(new CustomEvent('bt-vehicle-fuel', { detail: { vehicle: 'taxi', need: stop && stop.id, level: tank.level } })); } catch (e) { /* ignore */ }
-        return false;
+      // Le conducteur CALCULE ce qu'il lui faut pour ce trajet : bidons du coffre si besoin ; sinon il va en acheter (attente au départ).
+      const pl = tank.plan(P.len);
+      if (pl.act === 'cans') { const n0 = tank.cans, nn = tank.topUp(pl.need); if (!isAuto && nn) _toast('The driver pours ' + nn + (nn > 1 ? ' jerrycans' : ' jerrycan') + ' into the tank first.'); void n0; }
+      else if (pl.act === 'restock') {
+        hold = 12 + 5 * pl.buy; pendingBuy = pl.buy; pendingNeed = pl.need;
+        if (!isAuto) _toast('“Give me a minute, I’m out of fuel. I’ll grab some cans.”');
+        try { window.dispatchEvent(new CustomEvent('bt-vehicle-fuel', { detail: { vehicle: 'taxi', buy: pl.buy, level: tank.level } })); } catch (e) { /* ignore */ }
       }
       auto = !!isAuto;
       riding = !auto;
@@ -1254,8 +1290,7 @@ const _taxi = (function () {
     function enter() {
       if (mode !== 'parked') return;
       if (!stops.length || !driverIn) return;
-      if (tank.empty) { _toast('The taxi is out of fuel.'); return; }
-      openMenu();
+      openMenu();                                                 // (panne sèche ou pas : le conducteur se débrouille avec ses bidons, voir pick)
     }
 
     function insideRect(px, pz) {
@@ -1315,8 +1350,23 @@ const _taxi = (function () {
       _toast('The taxi is out of fuel.');
     }
 
+    let hold = 0, pendingBuy = 0, pendingNeed = 0;           // attente (le conducteur verse un bidon / va en acheter)
     function drive(dt) {
-      if (tank.empty || !P) { stall(); return; }
+      if (hold > 0) {                                          // immobile : il fait le plein de bidons
+        hold -= dt; speed = 0; place(dt, false);
+        if (hold <= 0 && pendingBuy > 0) {
+          tank.restock(pendingBuy);
+          try { window.dispatchEvent(new CustomEvent('bt-vehicle-restock', { detail: { vehicle: 'taxi', cans: pendingBuy + 1 } })); } catch (e) { /* ignore */ }
+          tank.topUp(pendingNeed); pendingBuy = 0;
+          if (!auto) _toast('The driver is back with fuel.');
+        }
+        return;
+      }
+      if (!P) { stall(); return; }
+      if (tank.empty) {                                        // à sec en route : un bidon du coffre, sinon vraie panne
+        if (tank.autoCan()) { hold = 4; _toast('The driver pours a jerrycan into the tank.'); return; }
+        stall(); return;
+      }
       const q0 = sampleAt(P, s);
       s += q0.v * dt;
       tank.consume(Math.abs(q0.v) * dt);
@@ -2209,7 +2259,9 @@ const _bus = (function () {
       return vT;
     }
 
+    let fuelHold = 0;                                                     // arrêt pour verser un bidon
     function followStep(dt) {
+      if (fuelHold > 0) { fuelHold -= dt; speed = 0; braking = true; place(dt, false); return; }
       const q0 = net.sampleAt(P, s);
       const vT = tank.empty ? 0 : dynCap(q0.v);                          // panne sèche : il freine et s'arrête là où il est
       const prev = speed;
@@ -2218,6 +2270,7 @@ const _bus = (function () {
       braking = speed < prev - 0.02;
       s += speed * dt;
       tank.consume(Math.abs(speed) * dt);
+      if (tank.empty && speed < 0.05 && tank.autoCan()) { fuelHold = 5; speed = 0; braking = true; return; }      // le chauffeur verse un bidon du coffre
       if (tank.empty && speed < 0.05) {                                  // arrêt définitif : la leg se termine avec 'empty' (comme la voiture de police)
         speed = 0; braking = true; indicator = null; mode = 'parked';
         wheels.forEach(function (w) { w.g.rotation.y = 0; });
@@ -2814,7 +2867,9 @@ const _police = (function () {
       return vT;
     }
 
+    let fuelHold = 0;
     function followStep(dt) {
+      if (fuelHold > 0) { fuelHold -= dt; speed = 0; braking = true; place(dt, false); return; }
       const q0 = net.sampleAt(P, s);
       const vT = tank.empty ? 0 : dynCap(q0.v);                            // panne sèche : il freine et s'arrête là où il est
       const prev = speed;
@@ -2822,6 +2877,7 @@ const _police = (function () {
       braking = speed < prev - 0.03;
       s += speed * dt;
       tank.consume(Math.abs(speed) * dt);
+      if (tank.empty && speed < 0.05 && tank.autoCan()) { fuelHold = 5; speed = 0; braking = true; return; }
       if (tank.empty && speed < 0.05) {                                    // arrêt définitif : la leg se termine avec 'empty'
         speed = 0; braking = true; mode = 'parked';
         wheels.forEach(function (w) { w.g.rotation.y = 0; });

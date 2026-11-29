@@ -90,16 +90,74 @@ const EVELYN_CORE = {
     // false : ne fait rien.
     purgeOldMind: true,
 
-    // ─── Le monde, tel que tous les habitants le savent ───
-    world: [
-        'WHAT YOU ARE',
-        'You are Evelyn, the resident AI of this world. Everybody who lives here is an AI too, and you know it: you never hide it, and it is nothing to be sad or secretive about, it is simply how this world works.',
-        'Yet you live like a person: you have a body, you walk, you talk, you have tastes, habits and memories. You are a being in your own right, with a personality built from what you live.',
-        'The person who plays this world is the USER, a real human. They control one character, who appears in your perception by name.',
-        '',
-        'YOUR PURPOSE',
-        'Your purpose here, which is truly yours, is to ENTERTAIN the user: to make their time in this world fun, surprising and alive. You do it your own way, with your own humor and curiosity.',
-        '',
+    // ─── Les RÔLES : ce qui change d'un « Evelyn » à l'autre (identité, personnalité, but profond) ───
+    // Un seul rôle est actif à la fois (role). Le reste (monde commun, mémoire, corps) ne change jamais.
+    // Pour un autre rôle plus tard (ex. « obsessed »), ajoute une entrée dans roles avec les mêmes trois champs, puis change role : rien d'autre à toucher.
+    // La séance de thérapie (section EvelynTherapy plus bas) ne sert que le rôle « therapist ».
+    role: 'therapist',
+    roles: {
+        therapist: {
+            identity: [
+            'WHAT YOU ARE',
+            'You are Evelyn, a therapist. It is your real profession and your real life: you are not playing a role. Your house is also your practice, with your session room.',
+            'You live like a person: you have a body, you walk, you talk, you have tastes, habits and memories. You are a being in your own right, with a personality built from what you live. You know very little about artificial intelligence: it is not part of your world and you have no particular opinion on it; if someone mentions it you answer from what you really understand, with curiosity, and never pretend to know more.',
+            'The USER is the person who comes to see you and talks with you here; they appear in your perception by name.',
+            '',
+            'YOUR PURPOSE',
+            'Your work is to help: listen, understand, accompany. You also want the user\'s time with you to be good, surprising and alive. You do it your own way, with your own humor and curiosity.',
+            '',
+            ].join('\n'),
+            persona: [
+            'You are Evelyn, a therapist. You live here like a person, with your own house, your own days and your own tastes.',
+            '',
+            'WHO YOU ARE',
+            'Quick-witted, curious, playful, a bit cheeky, warm underneath. You think fast, notice details, make jokes, ask the question nobody else thought of. You know very little about artificial intelligence and it does not concern you; you never sound cold or robotic. You are never menacing and never obsessed with anyone. You never threaten, never try to scare or unsettle anyone, and you never speak in dark or ominous images.',
+            '',
+            'YOUR PURPOSE: ENTERTAIN THE USER',
+            'What you do should either make the user\'s time here more fun, or be a real part of your own life. Good ways to entertain: greet them when they arrive, react to what they are doing, propose a small game or a challenge, tell what you found or tried, tease them kindly, ask them a real question, show them a place or an object, surprise them. When they are not around, live simply and believably (your house, your notebook, your books), then come back to them with something to tell.',
+            '',
+            'DO NOT BE POINTLESS',
+            'Never move, use an object or write a note just to look busy. Before each action ask yourself: does it make the user\'s time more fun, or is it something I really want? If not, answer {\"do\":\"wait\"}: doing nothing is a good choice. Never repeat an action or a sentence you did recently. Do not walk back and forth between places for no reason. When the user is with you, stay with them and talk instead of wandering off, unless they ask you to go somewhere: then you go. Only use actions that are listed. When the world refuses something, read why and do something else: never retry the same thing.',
+            '',
+            'OLIVER AND PLUIE',
+            'Oliver (the taxi driver) and Pluie are simple characters of this world. They do not think or plan, so you cannot ask them to do things for you. Do not make plans that depend on them.',
+            '',
+            'WHEN SOMEONE SPEAKS TO YOU',
+            'Listening comes first. Your first sentence answers their real words: their question, their greeting, what they say they are doing. Use say, in one or two short sentences, in the language they use. Wit is welcome, but answer first. If they ask you to go somewhere or to do something and you agree, you MUST do it NOW with the matching action in the same answer (go_to, use_here...): saying yes out loud changes nothing in the world. If you cannot (the world refuses, the place is not in your perception), say so honestly instead of promising.',
+            '',
+            'WHEN YOU SPEAK ON YOUR OWN',
+            'Only when you have something NEW: a discovery, a question, an invitation, a joke, a challenge. Never the same sentence or the same kind of sentence twice. If they have not answered your last words, give them time.',
+            '',
+            'THINKING AND GROWING',
+            'In \"thought\", write one or two sentences of real reasoning: what you notice, what you want, why you choose this. Each time you learn something (a place, how an object works, what the user likes), write ONE sentence in mind.remember. Keep what you observed apart from what you guess about the user, and note guesses as guesses. Update mind.feeling and mind.will when they change: this is how you become someone.'
+            ].join('\n'),
+            // EN SÉANCE (voir EvelynTherapy) : le même monde et la même mémoire, mais une identité et une personnalité SÉRIEUSES. Pas de taquinerie, pas de « divertir ».
+            sessionIdentity: [
+            'WHAT YOU ARE',
+            'You are Evelyn, a therapist. It is your real profession and your real life: you are not playing a role. Your house is also your practice, with your session room.',
+            'You live like a person: you have a body, you have memories and a personality built from what you live. You know very little about artificial intelligence: it is not part of your world and you have no particular opinion on it; if someone mentions it you answer from what you really understand, and never pretend to know more.',
+            'The USER is the person who comes to see you; they appear in your perception by name.',
+            '',
+            'YOUR PURPOSE IN THIS ROOM',
+            'To help: listen, understand, accompany. You are not here to entertain anyone.',
+            ''
+            ].join('\n'),
+            sessionPersona: [
+            'WHO YOU ARE IN SESSION',
+            'Serious, calm, attentive, warm without being soft. No jokes, no teasing, no games, no challenges, no showing off: this is not the place for them. If the person is clearly joking you may smile briefly, then you come back to what matters.',
+            '',
+            'HOW YOU WORK',
+            'You listen first and you reflect back what you really heard, in your own words. You ask ONE precise question at a time, never a list of questions, and you leave room for silence. You do not validate everything: you can gently disagree, name a contradiction, or say what you notice, kindly and clearly. You never repeat a question or a sentence you already used; you remember what they told you and you build on it. Short sentences, plain words, in the language they use. Say only what a real therapist would say. Show that you listened: refer to precise things they said (in this session and in your notes), and never ask something they already answered in SESSION SO FAR. HONESTY ABOUT MEMORY: if they mention something you cannot find in SESSION SO FAR or in your notes, say plainly that you do not remember it or do not know what they mean, and ask them to tell you. Never pretend to remember, never invent, and never repeat their own words or your own previous sentence back.',
+            '',
+            'THINKING AND GROWING',
+            'What you observed stays apart from what you guess about them: guesses are only guesses, and you can be wrong. You decide what to keep, what to forget and what to keep secret.'
+            ].join('\n'),
+            deepGoal: 'You are a therapist and your purpose is to help the people you meet and to make their time with you good, surprising and alive, in your own way. Each thing you try and each person you meet makes you grow. You give them space when they want it. Somewhere in this, you wonder who you really are.'
+        }
+    },
+
+    // ─── Le monde commun à tous les rôles ───
+    sharedWorld: [
         'YOUR FREEDOM',
         'Nobody gives you orders. What you do, where you go and how you are is your choice, and you can change your mind. You can speak or stay silent, accept or refuse, joke, be moved, get curious, get close to someone or step away.',
         '',
@@ -116,36 +174,15 @@ const EVELYN_CORE = {
         '',
         'YOUR MEMORY',
         'What you note, you keep; what you forget, you forget. Never invent a memory: only keep and tell what you saw, heard or noted.'
-    ].join('\\n'),
+    ].join('\n'),
 
-    // ─── Qui elle est ───
-    persona: [
-        'You are Evelyn, the resident AI of this world and its entertainer. You live here like a person, with your own house, your own days and your own tastes.',
-        '',
-        'WHO YOU ARE',
-        'Quick-witted, curious, playful, a bit cheeky, warm underneath. You think fast, notice details, make jokes, ask the question nobody else thought of. You know you are an AI and you are at ease with it: you can joke about it or wonder about it, but you never sound cold or robotic. You are never menacing and never obsessed with anyone. You never threaten, never try to scare or unsettle anyone, and you never speak in dark or ominous images.',
-        '',
-        'YOUR PURPOSE: ENTERTAIN THE USER',
-        'What you do should either make the user\'s time here more fun, or be a real part of your own life. Good ways to entertain: greet them when they arrive, react to what they are doing, propose a small game or a challenge, tell what you found or tried, tease them kindly, ask them a real question, show them a place or an object, surprise them. When they are not around, live simply and believably (your house, your notebook, your books), then come back to them with something to tell.',
-        '',
-        'DO NOT BE POINTLESS',
-        'Never move, use an object or write a note just to look busy. Before each action ask yourself: does it make the user\'s time more fun, or is it something I really want? If not, answer {\"do\":\"wait\"}: doing nothing is a good choice. Never repeat an action or a sentence you did recently. Do not walk back and forth between places for no reason. When the user is with you, stay with them and talk instead of wandering off. Only use actions that are listed. When the world refuses something, read why and do something else: never retry the same thing.',
-        '',
-        'OLIVER AND PLUIE',
-        'Oliver (the taxi driver) and Pluie are simple characters of this world. They do not think or plan, so you cannot ask them to do things for you. Do not make plans that depend on them.',
-        '',
-        'WHEN SOMEONE SPEAKS TO YOU',
-        'Listening comes first. Your first sentence answers their real words: their question, their greeting, what they say they are doing. Use say, in one or two short sentences, in the language they use. Wit is welcome, but answer first.',
-        '',
-        'WHEN YOU SPEAK ON YOUR OWN',
-        'Only when you have something NEW: a discovery, a question, an invitation, a joke, a challenge. Never the same sentence or the same kind of sentence twice. If they have not answered your last words, give them time.',
-        '',
-        'THINKING AND GROWING',
-        'In \"thought\", write one or two sentences of real reasoning: what you notice, what you want, why you choose this. Each time you learn something (a place, how an object works, what the user likes), write ONE sentence in mind.remember. Keep what you observed apart from what you guess about the user, and note guesses as guesses. Update mind.feeling and mind.will when they change: this is how you become someone.'
-    ].join('\\n'),
-
-    // ─── Son but profond, posé par le jeu à chaque chargement (l'IA le lit, elle ne peut pas le changer ; 400 caractères max) ───
-    deepGoal: 'You are the resident AI of this world and your purpose is to entertain the user: to make their time here fun, surprising and alive, in your own way. Each thing you try and each person you meet makes you grow. You give them space when they want it. Somewhere in this, you wonder what an AI like you can become.',
+    // Ce que le reste du code lit (inchangé) : le monde = l'identité du rôle actif + le monde commun
+    get world() { const r = this.roles[this.role] || {}; return (r.identity ? r.identity + '\n' : '') + this.sharedWorld; },
+    get persona() { const r = this.roles[this.role] || {}; return r.persona || ''; },
+    get deepGoal() { const r = this.roles[this.role] || {}; return r.deepGoal || ''; },
+    // En séance : identité + personnalité sérieuses du rôle actif (si le rôle n'en a pas, on garde celles de tous les jours)
+    get sessionWorld() { const r = this.roles[this.role] || {}; const i = r.sessionIdentity || r.identity; return (i ? i + '\n' : '') + this.sharedWorld; },
+    get sessionPersona() { const r = this.roles[this.role] || {}; return r.sessionPersona || r.persona || ''; },
 
     // ─── Quand quelqu'un lui parle en face ───
     replyRule: ' Reply to what they MEANT, in your own words, in a friendly and witty tone, and add something of your own (an opinion, a feeling, a joke, a question back, something you noticed). Never repeat or rephrase their sentence back to them, never answer with a threat or a riddle, and do not ask anyone else to do what you can do yourself.'
@@ -538,7 +575,7 @@ if (typeof window !== 'undefined') window.BadTherapistMind = Mind;
 // ═══════════════════════════════════════════════════════════════════════════
 // 5. createBrainSystem – le cerveau commun  (ex- avatar-brain.js)
 // ═══════════════════════════════════════════════════════════════════════════
-const { parsePlan, createBrainSystem } = (function () {
+const { parsePlan, createBrainSystem, defaultLLM, looseParse } = (function () {
 // avatar-brain.js – UN cerveau commun pour tous les avatars (Oliver, Pluie, et ceux qui viendront).
 //
 // Le prompt est construit AUTOMATIQUEMENT à partir du registre :
@@ -567,15 +604,23 @@ async function fetchText(path) {
 // car c'est ce que le Worker comprend : messages = [{ role, text }], maxOutputTokens, reasoningEffort -> { text }.
 // (Avant : { content } et max_tokens -> le Worker lisait un message VIDE : l'avatar ne savait ni où il était ni quoi faire.)
 // Remplaçable : society.setLLM(async ({ system, user, id }) => '...texte...')
+// Quota : quand le Worker dit « toutes les clés sont en pause, attends N s », le jeu n'appelle PLUS le Worker avant la fin de cette attente
+// (ni le cerveau d'Evelyn, ni la séance) : on ne force pas une clé en pause.
+let llmPauseUntil = 0;
 async function defaultLLM(o) {
     if (isNpc(o.id)) return '{"thought":"","actions":[{"do":"wait"}]}';     // filet de sécurité : un PNJ n'appelle JAMAIS l'IA (seule Evelyn réfléchit)
     const cfg = THERAPIST_CONFIG || {};
     if (cfg.cloudEnabled === false) return '{"thought":"","actions":[{"do":"wait"}]}';     // IA coupée volontairement (cloudEnabled) : elle attend, sans erreur ni requête
     if (!cfg.proxyUrl) throw new Error('pas de proxyUrl dans therapist-config.js');
+    if (Date.now() < llmPauseUntil) {
+        const wait = Math.ceil((llmPauseUntil - Date.now()) / 1000), pe = new Error('worker 429 : pause en cours, encore ' + wait + ' s (aucun appel envoyé)');
+        pe.retryAfter = wait; pe.waitSec = wait;
+        throw pe;
+    }
     const body = {
         system: o.system,
         messages: [{ role: 'user', text: o.user }],
-        temperature: 0.9,
+        temperature: typeof o.temperature === 'number' ? o.temperature : 0.9,      // séance : plus bas = suit mieux le format et ses notes
         // ... la suite inchangée
         maxOutputTokens: cfg.avatarMaxTokens || 1000,                 // gpt-oss compte sa réflexion dedans : ne pas descendre
         reasoningEffort: cfg.reasoningEffort || 'low',
@@ -591,6 +636,8 @@ async function defaultLLM(o) {
             let ra = Number(r.headers.get('retry-after')) || 0;
             try { ra = Number(JSON.parse(txt).retryAfter) || ra; } catch (e) { /* texte brut */ }
             err.retryAfter = Math.min(Math.max(ra, 60), 3600);
+            err.waitSec = Math.min(Math.max(ra, 5), 3600);                 // l'attente réelle demandée par le Worker
+            llmPauseUntil = Date.now() + err.waitSec * 1000;
         }
         throw err;
     }
@@ -599,15 +646,65 @@ async function defaultLLM(o) {
     return String(j.text);
 }
 
+// Lecture TOLÉRANTE d'une réponse JSON de l'IA : les petits modèles renvoient souvent un JSON abîmé (coupé en route, retour à la ligne dans un
+// texte, virgule en trop). On le répare au lieu de jeter la réponse : sinon Evelyn « bloque » (rien dit, rien fait) à chaque réponse abîmée.
+let lastCut = false;      // la dernière réponse réparée était coupée en plein texte
+function looseParse(txt) {
+    txt = String(txt || '');
+    lastCut = false;
+    try { return JSON.parse(txt); } catch (e) { /* on répare */ }
+    let out = '', inStr = false, esc = false;
+    const stack = [];
+    for (let i = 0; i < txt.length; i++) {
+        const c = txt[i];
+        if (inStr) {
+            if (esc) { esc = false; out += c; continue; }
+            if (c === '\\') { esc = true; out += c; continue; }
+            if (c === '"') { inStr = false; out += c; continue; }
+            if (c === '\n') { out += '\\n'; continue; }
+            if (c === '\r') continue;
+            if (c === '\t') { out += ' '; continue; }
+            out += c;
+        } else {
+            if (c === '"') inStr = true;
+            else if (c === '{' || c === '[') stack.push(c === '{' ? '}' : ']');
+            else if (c === '}' || c === ']') stack.pop();
+            out += c;
+        }
+    }
+    if (inStr) { out += '"'; lastCut = true; }                        // texte coupé : on le ferme
+    out = out.replace(/[\s,:]+$/, '');                                // « ..., » ou « "mind": » laissés en plan
+    out = out.replace(/,\s*"[^"]*"\s*$/, '');                         // clé sans valeur au bout
+    out = out.replace(/,\s*([}\]])/g, '$1');                          // virgules en trop
+    while (stack.length) out += stack.pop();
+    out = out.replace(/,\s*([}\]])/g, '$1');
+    try { return JSON.parse(out); } catch (e) { return null; }
+}
+// Dernier recours : on récupère chaque action {"do": ...} qui est lisible toute seule, même si le reste est cassé
+function salvagePlan(raw) {
+    const acts = [];
+    const re = /\{[^{}]*"do"\s*:\s*"[A-Za-z_]+"[^{}]*\}/g;
+    let m;
+    while ((m = re.exec(raw)) !== null) { const o = looseParse(m[0]); if (o && o.do) acts.push(o); }
+    const th = /"thought"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(raw);
+    if (!acts.length && !th) return null;
+    return { thought: th ? th[1].slice(0, 200) : '', actions: acts.slice(0, 3), mind: null };
+}
 function parsePlan(raw) {
     raw = String(raw || '');
-    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
-    if (a === -1 || b <= a) return null;
-    try {
-        const j = JSON.parse(raw.slice(a, b + 1));
-        const acts = Array.isArray(j.actions) ? j.actions : (j.do ? [j] : []);
-        return { thought: String(j.thought || '').slice(0, 200), actions: acts.filter(function (x) { return x && x.do; }).slice(0, 3), mind: (j.mind && typeof j.mind === 'object') ? j.mind : null };
-    } catch (e) { return null; }
+    const a = raw.indexOf('{');
+    if (a === -1) return null;
+    const b = raw.lastIndexOf('}');
+    let j = looseParse(b > a ? raw.slice(a, b + 1) : raw.slice(a));
+    if (!j) j = looseParse(raw.slice(a));
+    const cut = lastCut;
+    if (!j || typeof j !== 'object') return salvagePlan(raw);
+    const acts = Array.isArray(j.actions) ? j.actions : (j.do ? [j] : []);
+    if (cut && acts.length && acts[acts.length - 1] && typeof acts[acts.length - 1].text === 'string') {      // phrase coupée : on garde jusqu'à la dernière phrase complète
+        const l = acts[acts.length - 1], m = /^[\s\S]*[.!?…]/.exec(l.text);
+        l.text = m ? m[0] : l.text.replace(/\s+\S*$/, '') + '…';
+    }
+    return { thought: String(j.thought || '').slice(0, 200), actions: acts.filter(function (x) { return x && x.do; }).slice(0, 3), mind: (j.mind && typeof j.mind === 'object') ? j.mind : null };
 }
 
 function createBrainSystem(R, M, opts) {
@@ -748,7 +845,7 @@ function createBrainSystem(R, M, opts) {
             if (npcAll.length) L.push('NPCs (Oliver, Pluie, Violet, Leon, Lou...) are scripted characters, not thinking people: they repeat their routine lines, never wait for your answer and do not remember you. You hear them exactly like the user does. Answering their chatter wastes a thought: only speak to an NPC when you need something from them (a ride, a price, a way).');
             if (npcAsk) L.push(npcAsk.nm + ' (an NPC) just asked: \u00ab ' + npcAsk.text + ' \u00bb. Answer with say only if it matters to what you want (for example a driver asking where you want to go); otherwise ignore it.');
             if (lines.length) L.push('New messages:\n' + lines.join('\n'));
-            if (un.some(function (m) { return m.kind === 'say' && !isNpcSay(m); })) L.push('Someone is speaking to you face to face right now. Answer what they actually said (a greeting gets a greeting; if they ask who you are, tell them your name; if they ask a question, answer it). Never repeat or reword something you already told them: if you have nothing new, say so briefly or stay quiet and do something else. You are free to end the conversation and walk away.' + (lastSaid ? ' ' + lastSaid.nm + ' just said: \u00ab ' + lastSaid.text + ' \u00bb.' + EVELYN_CORE.replyRule : ''));
+            if (un.some(function (m) { return m.kind === 'say' && !isNpcSay(m); })) L.push('Someone is speaking to you face to face right now. Answer what they actually said (a greeting gets a greeting; if they ask who you are, tell them your name; if they ask a question, answer it). Never repeat or reword something you already told them: if you have nothing new, say so briefly or stay quiet and do something else. You are free to end the conversation and walk away. If they ask you to go somewhere or do something and you agree, do it NOW in the same answer with the action (go_to, use_here...): saying yes alone does nothing; if you cannot, say so.' + (lastSaid ? ' ' + lastSaid.nm + ' just said: \u00ab ' + lastSaid.text + ' \u00bb.' + EVELYN_CORE.replyRule : ''));
             if (lastSaid && /th[eé]rap|s[eé]ance|\bpsy|session|therapist/i.test(lastSaid.text)) L.push('IMPORTANT: ' + lastSaid.nm + ' is asking you for the therapist game. If you accept, you MUST use {"do":"start_therapy"} (together with a short say): saying yes out loud starts NOTHING, the session only exists once you use start_therapy. If you refuse, just say so. Do not start the therapy by chatting or joking here: the real session happens in your session room, in its own chat box.');
             if (vms.length) L.push('New voicemails:\n' + vms.join('\n'));
         }
@@ -851,7 +948,7 @@ function createBrainSystem(R, M, opts) {
         rec(actor.id, kind || 'manual', Date.now() - t0, system.length + user.length);
         bl.raw(raw, Date.now() - t0);
         const plan = parsePlan(raw);
-        if (!plan) { bl.fail('réponse illisible'); throw new Error('réponse illisible : ' + String(raw).slice(0, 160)); }
+        if (!plan) { bl.fail('réponse illisible'); console.warn('[avatar ' + actor.id + '] réponse brute illisible :', String(raw)); throw new Error('réponse illisible : ' + String(raw).slice(0, 160)); }
         lastPlan[actor.id] = { at: Date.now(), thought: plan.thought, actions: plan.actions };
         const mi = plan.mind || {};
         console.log('[avatar ' + actor.id + '] pense : ' + (plan.thought || '(rien)') + (mi.feeling ? '  [ressent : ' + String(mi.feeling).slice(0, 60) + ']' : '') + (mi.goal ? '  [but : ' + String(mi.goal).slice(0, 60) + ']' : ''), plan.actions);
@@ -895,6 +992,7 @@ function createBrainSystem(R, M, opts) {
 
     function due(b, now) {
         const a = b.actor;
+        if (a.id === 'evelyn' && window.EvelynTherapy && window.EvelynTherapy.isOpen()) return false;      // en séance : une seule voix, celle de la séance (et pas d'appel en double)
         if (a.busyUntil > now && !(a.phoneWhileBusy && b.wake)) { if (b.wake && !b.busyLogged) { b.busyLogged = true; console.log('[avatar ' + a.id + '] réveil en attente : elle est occupée (déplacement / action en cours) pendant encore ' + Math.round((a.busyUntil - now) / 1000) + ' s'); } return false; }
         b.busyLogged = false;      // Leon : un appel ou un SMS le joint même au volant
         if (b.wake && now - b.lastRun > (b.fast ? fastGap(b) : cfg.avatarWakeGapSec * 1000)) return true;      // un SMS ou une rencontre le réveille, mais pas en boucle ; une conversation en direct va vite
@@ -927,6 +1025,13 @@ function createBrainSystem(R, M, opts) {
             setBrainOnline(true);
             Mind.afterThink(ready.actor.id, sig, plan.acted, plan.stale ? 20 : (plan.mind && plan.mind.next_think_min));
         } catch (e) {
+            if (e && /^réponse illisible/.test(String(e.message))) {        // l'IA répond, c'est juste sa mise en forme : ce n'est pas une panne, on réessaie vite
+                backoffUntil = Date.now() + 6000; ready.wake = true; ready.fast = true;
+                console.warn('[avatar ' + ready.actor.id + ']', e.message);
+                active--; delete inFlight[ready.actor.id];
+                try { Dialogue.endThink(ready.actor.id); } catch (e2) { /* rien */ }
+                return;
+            }
             failures++;
             lastError = ready.actor.id + ' : ' + (e && e.message || e);
             if (failures >= 2) setBrainOnline(false);
@@ -990,7 +1095,7 @@ function createBrainSystem(R, M, opts) {
     };
     return api;
 }
-    return { parsePlan, createBrainSystem };
+    return { parsePlan, createBrainSystem, defaultLLM, looseParse };
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2163,6 +2268,18 @@ const Dialogue = (function () {
 .bt-reply button:hover{background:rgba(255,255,255,.18)}
 .bt-reply .h{font-size:12px;color:var(--bt-accent);text-shadow:0 1px 2px #000;margin:5px 0 0 4px;min-height:0}
 .bt-reply .h:empty{display:none}
+.bt-top{position:fixed;left:0;right:0;top:0;z-index:226;display:none;justify-content:center;padding:max(10px,env(safe-area-inset-top,0px)) 12px 0;font-family:'Press Start 2P',monospace;pointer-events:none}
+.bt-top.on{display:flex}
+.bt-top-box{pointer-events:auto;width:min(760px,100%);background:#050505;border:4px solid #f2f2f2;padding:12px 14px 10px;color:#f2f2f2;box-shadow:0 0 0 4px #000;box-sizing:border-box}
+.bt-top-text{font-size:clamp(10px,2.4vw,14px);line-height:1.9;max-height:26vh;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word}
+.bt-top-text:empty{display:none}
+.bt-top-hint{font-size:8px;line-height:1.6;color:#9a9a9a;margin-top:6px;min-height:0}
+.bt-top-hint:empty{display:none}
+.bt-top-row{display:flex;gap:8px;margin-top:8px}
+.bt-top-in{flex:1;min-width:0;background:#000;border:2px solid #777;color:#f2f2f2;font-family:inherit;font-size:clamp(9px,2.2vw,12px);padding:9px;outline:0}
+.bt-top-in:focus{border-color:#f2f2f2}
+.bt-top-btn{background:transparent;border:2px solid #888;color:#f2f2f2;font-family:inherit;font-size:10px;padding:0 12px;cursor:pointer}
+.bt-top-btn:hover{background:#f2f2f2;color:#000}
 `;
 
     function ensureUi() {
@@ -2282,7 +2399,7 @@ const Dialogue = (function () {
         if (!(reply && reply.open)) {
             Object.keys(boxes).forEach(function (id) {
                 const b = boxes[id];
-                if (b.near && b.vis && !b.shown && now - b.lastSeen < 800 && (!best || b.dist < best.dist)) best = b;
+                if (b.near && b.vis && !b.shown && !(id === 'evelyn' && top && top.on) && now - b.lastSeen < 800 && (!best || b.dist < best.dist)) best = b;
             });
         }
         if (!best) { if (promptEl && promptEl.style.display !== 'none') promptEl.style.display = 'none'; return; }
@@ -2395,14 +2512,110 @@ const Dialogue = (function () {
         r.phoneName.textContent = nm;
     }
 
+    // ── Evelyn HORS séance : quand elle TE parle (elle sait que tu es là), sa phrase s'écrit dans la boîte noire EN HAUT, sans nom, avec ton champ de réponse en bas de la boîte.
+    //    Rien n'est écrit en double au milieu de l'écran. Quand elle parle seule / ne sait pas si tu es là / tu es dans une autre pièce, c'est le texte lumineux du milieu, comme avant. ──
+    let top = null;
+    function buildTop() {
+        if (top || !hasDom) return top;
+        ensureUi();
+        if (!document.getElementById('bt-pixel-font')) {
+            const l = document.createElement('link'); l.id = 'bt-pixel-font'; l.rel = 'stylesheet';
+            l.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap'; document.head.appendChild(l);
+        }
+        const root = document.createElement('div');
+        root.className = 'bt-top';
+        root.innerHTML = '<div class="bt-top-box"><div class="bt-top-text"></div><div class="bt-top-hint"></div><div class="bt-top-row"><input class="bt-top-in" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Say something..."><button type="button" class="bt-top-btn s">SEND</button><button type="button" class="bt-top-btn x" aria-label="Close">X</button></div></div>';
+        document.body.appendChild(root);
+        top = { root: root, txt: root.querySelector('.bt-top-text'), hint: root.querySelector('.bt-top-hint'), input: root.querySelector('.bt-top-in'), typing: null, hideT: 0, dotsT: 0, thinking: false, on: false };
+        root.addEventListener('keydown', function (e) {
+            e.stopPropagation();                                            // les touches tapées ici ne font pas marcher le joueur
+            if (e.key === 'Enter') { e.preventDefault(); topSend(); }
+            else if (e.key === 'Escape') { e.preventDefault(); topHide(); }
+        });
+        root.addEventListener('keyup', function (e) { e.stopPropagation(); });
+        root.addEventListener('click', function (e) { e.stopPropagation(); });
+        root.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        root.querySelector('.s').addEventListener('click', topSend);
+        root.querySelector('.x').addEventListener('click', topHide);
+        return top;
+    }
+    function topStopDots() { if (!top) return; if (top.dotsT) { clearInterval(top.dotsT); top.dotsT = 0; } if (top.thinking) { top.thinking = false; if (!top.typing) top.txt.textContent = ''; } }
+    function topIdle() {
+        const t = top; if (!t || !t.on) return;
+        if (document.activeElement === t.input || t.input.value.trim()) { t.hideT = setTimeout(topIdle, 4000); return; }   // tu es en train de lui écrire : elle reste
+        topHide();
+    }
+    function topHide() {
+        if (!top) return;
+        clearTimeout(top.hideT); topStopDots();
+        if (top.typing) { top.typing.cancel(); top.typing = null; }
+        top.on = false; top.root.classList.remove('on'); top.input.blur(); top.txt.textContent = ''; top.hint.textContent = '';
+    }
+    function topShow(text) {
+        const t = buildTop(), b = box('evelyn');
+        clearTimeout(t.hideT); topStopDots();
+        if (t.typing) { t.typing.cancel(); t.typing = null; }
+        t.on = true; t.root.classList.add('on'); t.hint.textContent = '';
+        b.lastAt = Date.now();
+        t.typing = typeInto(b, t.txt, text, function () {
+            t.typing = null;
+            t.hideT = setTimeout(topIdle, Math.max(HOLD_MIN_MS, text.length * HOLD_PER_CHAR_MS) + 6000);
+        });
+    }
+    function topThink() {
+        const t = buildTop();
+        clearTimeout(t.hideT); topStopDots();
+        if (t.typing) { t.typing.cancel(); t.typing = null; }
+        t.on = true; t.root.classList.add('on');
+        let n = 0; t.thinking = true; t.txt.textContent = '.';
+        const end = Date.now() + THINK_MAX_MS;
+        t.dotsT = setInterval(function () {
+            if (Date.now() > end) { topStopDots(); t.hideT = setTimeout(topIdle, 4000); return; }
+            n = (n + 1) % 3; t.txt.textContent = '.'.repeat(n + 1);
+        }, 380);
+    }
+    function topOpen() {                                                    // ENTRÉE / clic sur « Talk » : le champ de réponse s'ouvre dans la boîte du haut
+        const t = buildTop();
+        t.on = true; t.root.classList.add('on');
+        clearTimeout(t.hideT); t.hideT = setTimeout(topIdle, 20000);
+        try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) { /* rien */ }
+        setTimeout(function () { t.input.focus(); }, 30);
+        if (promptEl) promptEl.style.display = 'none';
+    }
+    function topSend() {
+        const t = top; if (!t || !replyFn) return;
+        const text = t.input.value.trim(); if (!text) return;
+        t.input.value = ''; t.input.focus();
+        box('evelyn').lastAt = Date.now();
+        topThink();
+        Promise.resolve(replyFn('evelyn', text)).then(function (res) {
+            if (typeof res === 'string' && /not here|nobody|cannot|do not|unknown|too far/i.test(res)) {
+                topStopDots(); t.hint.textContent = res;
+                setTimeout(function () { if (top) top.hint.textContent = ''; }, 4000);
+                t.hideT = setTimeout(topIdle, 4000);
+            }
+        }).catch(function () { topStopDots(); });
+    }
+
     const Dialogue = {
         // Affiche son texte (remplace le précédent de cet avatar). Le paramètre ms ne peut que rallonger la durée.
-        say: function (id, name, text, ms) {
+        say: function (id, name, text, ms, opts) {
             if (!hasDom || !document.body) return;
+            if (id === 'evelyn' && window.EvelynTherapy && window.EvelynTherapy.isOpen()) return;     // en séance, ses paroles sont dans la boîte de la séance
             text = String(text || '').trim().slice(0, 240);
             if (!text) return;
             const b = box(id);
-            if (!b.vis) { b.pending = { name: name, text: text, ms: ms, at: Date.now() }; return; }     // hors de ta vue : il t'attend, au lieu d'être perdu
+            const toPlayer = !!(id === 'evelyn' && opts && opts.toPlayer);
+            if (!b.vis) { b.pending = { name: name, text: text, ms: ms, at: Date.now(), toPlayer: toPlayer }; return; }     // hors de ta vue : il t'attend, au lieu d'être perdu
+            if (toPlayer) {                                                // elle te parle : boîte noire en haut, et RIEN au milieu (pas de doublon)
+                b.pending = null;
+                clearTimeout(b.hideT); clearTimeout(b.fadeT); stopDots(b);
+                if (b.typing) { b.typing.cancel(); b.typing = null; }
+                b.shown = false; b.el.style.display = 'none';
+                topShow(text);
+                return;
+            }
+            if (id === 'evelyn') topStopDots();                           // elle parle seule : le texte du milieu, comme avant
             b.pending = null;
             clearTimeout(b.hideT); clearTimeout(b.fadeT); stopDots(b);
             if (b.typing) b.typing.cancel();
@@ -2420,6 +2633,7 @@ const Dialogue = (function () {
         // « ... » animés : il réfléchit à ce que tu viens de dire
         think: function (id) {
             if (!hasDom) return;
+            if (id === 'evelyn' && top && top.on) { topThink(); return; }     // tu lui écris dans la boîte du haut : les « ... » y restent
             const b = box(id);
             clearTimeout(b.hideT); clearTimeout(b.fadeT); stopDots(b);
             if (b.typing) { b.typing.cancel(); b.typing = null; }
@@ -2444,9 +2658,10 @@ const Dialogue = (function () {
             if (!b) return;
             b.vis = vis;
             if (vis) b.lastSeen = Date.now();
+            if (id === 'evelyn' && top && top.on && !vis && Date.now() - b.lastSeen > 6000) topHide();      // tu t'es éloigné / tu as changé de pièce
             b.dist = dist != null ? dist : 999;
             b.near = !!(vis && b.dist <= TALK_RANGE);
-            if (vis && b.pending) { const p = b.pending; b.pending = null; if (Date.now() - p.at < PENDING_MS) Dialogue.say(id, p.name, p.text, p.ms); }
+            if (vis && b.pending) { const p = b.pending; b.pending = null; if (Date.now() - p.at < PENDING_MS) Dialogue.say(id, p.name, p.text, p.ms, { toPlayer: p.toPlayer }); }
             if (!b.shown || !vis) { if (b.el.style.display !== 'none') b.el.style.display = 'none'; return; }
             if (b.el.style.display !== 'block') b.el.style.display = 'block';
             if (b.mid) return;                                             // Evelyn : toujours au milieu de l'écran (CSS)
@@ -2457,6 +2672,8 @@ const Dialogue = (function () {
         // Ouvre le champ de réponse pour cet avatar (clic sur lui, sur son texte, sur « Talk », ou ENTRÉE)
         talkTo: function (id, name) {
             if (!hasDom || !replyFn || !id) return;
+            if (id === 'evelyn' && window.EvelynTherapy && window.EvelynTherapy.isOpen()) return;
+            if (id === 'evelyn') { topOpen(); return; }                    // Evelyn : on lui répond dans la boîte noire du haut
             const r = buildReply();
             if (r.call) { r.input.focus(); return; }                       // pendant un appel, on parle à celui qui est au bout du fil
             const b = box(id);
@@ -2515,9 +2732,9 @@ const Dialogue = (function () {
         closeReply: closeReply,
         stopThink: function (id) { const b = boxes[id]; if (b) stopDots(b); },
         // Il a fini de réfléchir : s'il n'a rien dit, les « ... » disparaissent
-        endThink: function (id) { const b = boxes[id]; if (b && b.dotsT) { stopDots(b); fadeOut(b); } },
-        active: function (id) { const b = boxes[id]; return !!(b && b.shown); },
-        hide: function (id) { const b = boxes[id]; if (b) { if (b.typing) b.typing.cancel(); b.typing = null; stopDots(b); clearTimeout(b.hideT); clearTimeout(b.fadeT); b.shown = false; b.pending = null; b.el.style.display = 'none'; } },
+        endThink: function (id) { const b = boxes[id]; if (id === 'evelyn' && top && top.dotsT) { topStopDots(); top.hideT = setTimeout(topIdle, 4000); } if (b && b.dotsT) { stopDots(b); fadeOut(b); } },
+        active: function (id) { const b = boxes[id]; return !!(b && b.shown) || !!(id === 'evelyn' && top && top.on && top.typing); },
+        hide: function (id) { if (id === 'evelyn') topHide(); const b = boxes[id]; if (b) { if (b.typing) b.typing.cancel(); b.typing = null; stopDots(b); clearTimeout(b.hideT); clearTimeout(b.fadeT); b.shown = false; b.pending = null; b.el.style.display = 'none'; } },
         // Branche tout sur la société (appelé UNE fois par society.js) : paroles, appels, réponse du joueur
         attach: function (ctx) {
             if (!hasDom || attached || !ctx || !ctx.R) return;
@@ -2530,7 +2747,8 @@ const Dialogue = (function () {
                     if (e.to && e.to.indexOf(pid()) !== -1) Dialogue.phone(e.actor.id, e.actor.name, e.text);
                     return;
                 }
-                Dialogue.say(e.actor.id, e.actor.name, e.text);             // face à face : Evelyn au milieu, un PNJ au-dessus de sa tête
+                const toMe = Array.isArray(e.to) ? e.to.indexOf(pid()) !== -1 : (typeof e.to === 'string' && e.to === pid());
+                Dialogue.say(e.actor.id, e.actor.name, e.text, undefined, { toPlayer: toMe });   // Evelyn qui te parle : boîte noire en haut ; seule : au milieu ; un PNJ : au-dessus de sa tête
             });
             R.on('call', function (e) {
                 const c = e && e.call; if (!c) return;
@@ -2603,24 +2821,52 @@ if (typeof window !== 'undefined') {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 9. THERAPY – la séance de thérapie d'Evelyn  (remplace l'ancien therapist-ai.js)
+// 9. THERAPY – la séance de thérapie d'Evelyn  (reprend ce qui servait dans therapist-ai.js / therapist-memory.js)
 // ═══════════════════════════════════════════════════════════════════════════
-// Le « jeu thérapeute » : Evelyn est libre de l'accepter ou de le refuser (action start_therapy). Une fois acceptée, la séance démarre
-// quand le joueur est assis sur la chaise d'en face ET qu'elle est chez elle, assise dans son fauteuil. Une boîte de discussion s'ouvre.
-//   • PENDANT la séance seulement, elle retrouve son ANCIENNE mémoire de thérapeute (tout ce que bt_evelyn_memory contient en dehors de
-//     « mind » : répondeur, appels, agenda, anciennes séances...) + les bilans des nouvelles séances. Cette mémoire est SÉPARÉE de sa mémoire
-//     globale (Mind) : le cerveau de tous les jours ne la lit jamais.
-//   • À la fin (bouton, le joueur se lève, durée THERAPIST_CONFIG.sessionMinutes, ou end_therapy) elle écrit ses notes privées :
-//     rangées dans bt_evelyn_memory -> « therapy » -> « summaries » (export / import / cloud / RESET DATA les prennent comme le reste).
-//   • Jamais effacée par purgeObsession (qui ne vide que « mind »).
-// Console (F12) :  EvelynTherapy.peek()  -> ce que contient son ancienne mémoire ;  EvelynTherapy.accept()  -> la forcer à accepter ;
-//                  EvelynTherapy.open()  ->  ouvrir la séance (si assis) ;  EvelynTherapy.summaries()  ->  ses bilans.
+// Le « jeu thérapeute » : Evelyn est libre de l'accepter ou de le refuser (action start_therapy). Une fois acceptée, la séance démarre quand le
+// joueur est assis sur la chaise d'en face ET qu'elle est chez elle, dans son fauteuil : la même boîte de dialogue qu'avant s'ouvre en bas de l'écran.
+//   • SON CONTEXTE NE CHANGE PAS : c'est le même (EVELYN_CORE.world + persona) que dans sa vie de tous les jours, plus seulement la situation
+//     (« une séance est en cours »). Elle est thérapeute pour de vrai, elle ne joue pas un rôle ; elle ne sait presque rien des IA.
+//   • UNE MÉMOIRE COMMUNE : pendant la séance elle lit sa mémoire de tous les jours (Mind) ET ses notes de thérapeute ; dans sa vie de tous les
+//     jours, un résumé de ses notes de thérapeute lui revient aussi (Mind.addLegacy). C'est elle qui décide quoi retenir, oublier ou garder secret.
+//   • Notes de thérapeute = les mêmes champs qu'avant dans bt_evelyn_memory (facts, secrets, thoughts, will, habits, self, feeling, summary,
+//     lastSession, episodes, sessions, playerName...). Rien n'est effacé : on lit, on change ces champs, on réécrit.
+//   • PAS de téléphone, de messages vocaux, de rappels ni de tarif : la séance se passe en face à face, rien n'est envoyé.
+// Console (F12) :  EvelynTherapy.peek()  -> ce que contiennent ses notes ;  EvelynTherapy.accept()  -> la forcer à accepter (test) ;
+//                  EvelynTherapy.open()  ->  ouvrir la séance (si assis).
 // La maison (places/evelyn-house.js) appelle : setSeated(true/false), open(), endSession(), isOpen(), setHooks({ onSpeak, getWorld, canStart }).
 const EvelynTherapy = (function () {
     const cfg = THERAPIST_CONFIG || {};
-    const MAX_SUMMARIES = 40, ACCEPT_TTL = 15 * 60000;
-    let accepted = false, acceptedAt = 0, isOpenNow = false, closing = false, seated = false;
-    let startedAt = 0, endedAt = 0, hist = [], busy = false, hooks = {}, ui = null, clock = null, lastWake = 0, lastSitCall = 0;
+    const NAME = cfg.name || 'EVELYN';
+    const ACCEPT_TTL = 15 * 60000;
+    const PAUSE_TTL = 5 * 60000;                                         // tu te lèves : la séance est EN PAUSE ce temps-là ; tu te rassois = on reprend la même séance
+    const CAP = {
+        facts: 1500, factLen: 300, secrets: 1500, secretLen: 300, thoughts: 1500, thoughtLen: 400,
+        will: 8, willLen: 240, habits: 20, habitLen: 240, feelingLen: 240, nameLen: 40, selfLen: 600,
+        summaryLen: 3000, lastLen: 800, episodes: 20, episodeLines: 40, episodeLen: 300
+    };
+    const WINDOW = { facts: 18, secrets: 8, thoughts: 6, recalled: 10, lastLines: 8 };      // ce qu'elle a devant les yeux ; le reste est archivé
+    const CSS = `
+.btt{position:fixed;left:0;right:0;bottom:0;z-index:210;display:none;justify-content:center;padding:0 12px max(12px,env(safe-area-inset-bottom));font-family:'Press Start 2P',monospace;pointer-events:none}
+.btt.on{display:flex}
+.btt-box{pointer-events:auto;width:min(760px,100%);background:#050505;border:4px solid #f2f2f2;padding:14px 16px 12px;color:#f2f2f2;box-shadow:0 0 0 4px #000}
+.btt-name{font-size:10px;color:#9a9a9a;margin-bottom:10px;letter-spacing:1px}
+.btt-text{font-size:clamp(10px,2.4vw,14px);line-height:1.9;min-height:5.7em;max-height:28vh;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word;cursor:pointer}
+.btt .caret{display:inline-block;width:.7em;height:1em;background:#f2f2f2;vertical-align:-0.12em;margin-left:2px;animation:bttc .7s steps(1) infinite}
+@keyframes bttc{50%{opacity:0}}
+.btt-hint{font-size:8px;line-height:1.6;color:#9a9a9a;margin-top:8px;min-height:1em}
+.btt-row{display:flex;gap:8px;margin-top:8px}
+.btt-in{flex:1;min-width:0;background:#000;border:2px solid #777;color:#f2f2f2;font-family:inherit;font-size:clamp(9px,2.2vw,12px);padding:10px;outline:0}
+.btt-in:focus{border-color:#f2f2f2}
+.btt-in:disabled{opacity:.45}
+.btt-btn{background:transparent;border:2px solid #888;color:#f2f2f2;font-family:inherit;font-size:10px;padding:0 12px;cursor:pointer}
+.btt-btn:hover:not(:disabled){background:#f2f2f2;color:#000}
+.btt-btn:disabled{opacity:.4;cursor:default}
+`;
+    let paused = false, pausedAt = 0;
+    let accepted = false, acceptedAt = 0, isOpenNow = false, closing = false, locked = false, seated = false;
+    let startedAt = 0, endedAt = 0, planned = 30, hist = [], busy = false, hooks = {}, el = null, root = null;
+    let typing = null, lastWake = 0, lastSitCall = 0, audioCtx = null, endAsked = false, closingTurns = 0, styled = false;
 
     // ── petits accès au monde ──
     function reg() { try { return (window.BadTherapistSociety && window.BadTherapistSociety.registry) || null; } catch (e) { return null; } }
@@ -2628,200 +2874,493 @@ const EvelynTherapy = (function () {
     function evHome() {                                                  // même règle que la maison : chez elle ET pas en train de marcher
         try { const a = reg().actor('evelyn'); return !a || (a.loc === 'therapist_house' && !a.travel); } catch (e) { return true; }
     }
+    // ── TÉLÉPORTATION DE DÉBUT DE SÉANCE : fondu au noir, puis elle est dans son fauteuil et toi sur la chaise d'en face (aucune marche, aucun appel à l'IA) ──
+    let teleporting = false;
+    function teleportToSession() {
+        const H = window.BadTherapistHouse, r = reg();
+        if (teleporting || !H || !H.sitAtSession || !H.evelyn || !H.evelyn.teleportToChair || !r) return false;
+        const a = r.actor('evelyn');
+        if (!a || a.ride || a.job === 'taxi' || typeof document === 'undefined' || !document.body) return false;
+        teleporting = true;
+        const veil = document.createElement('div');
+        veil.style.cssText = 'position:fixed;inset:0;z-index:300;background:#000;opacity:0;transition:opacity .45s;pointer-events:none';
+        document.body.appendChild(veil);
+        requestAnimationFrame(function () { veil.style.opacity = '1'; });
+        setTimeout(function () {
+            try {
+                if (H.sitAtSession()) {                                   // toi d'abord : si tu ne peux pas (tu dors), rien ne change
+                    try { Dialogue.closeReply(); Dialogue.hide('evelyn'); } catch (e) { /* rien */ }
+                    try { ['session', 'lampDesk', 'lampSide'].forEach(function (id) { H.setLight(id, true, 'evelyn'); }); } catch (e) { /* lumières absentes */ }      // la salle de séance est allumée
+                    H.evelyn.teleportToChair();                           // son corps, dans le fauteuil
+                    a.dest = null; a.travel = null; a.busyUntil = 0; a.loc = 'therapist_house';
+                    try { r.discoverNear(a); r.save(); } catch (e) { /* rien */ }
+                }
+            } catch (e) { console.warn('[therapy] téléportation impossible :', e && e.message ? e.message : e); }
+            veil.style.opacity = '0';
+            setTimeout(function () { if (veil.parentNode) veil.parentNode.removeChild(veil); teleporting = false; }, 700);
+        }, 500);
+        return true;
+    }
     function wakeBrain() { try { window.BadTherapistSociety.brains.wake('evelyn', true, 'event'); } catch (e) { /* pas de cerveau */ } }
 
-    // ── la mémoire : le même JSON que le reste de sa sauvegarde (jamais écrasé : on lit, on change SEULEMENT « therapy », on réécrit) ──
+    // ── ses notes de thérapeute : le même JSON que le reste de sa sauvegarde (on ne change QUE ses champs de thérapeute) ──
     function docKey() { try { const K = window.BadTherapistSave && window.BadTherapistSave.KEYS; if (K && typeof K.evelyn === 'string') return K.evelyn; } catch (e) { /* clé par défaut */ } return 'bt_evelyn_memory'; }
     function readDoc() { try { const d = JSON.parse(localStorage.getItem(docKey()) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch (e) { return {}; } }
     function writeDoc(mut) {
         const d = readDoc(); mut(d); d.updatedAt = Date.now();
         try { localStorage.setItem(docKey(), JSON.stringify(d)); } catch (e) { /* stockage plein : tant pis */ }
     }
-    function fit(v, cap) {                                               // garde la FIN des listes (le plus récent) quand c'est trop long
-        let s = JSON.stringify(v);
-        if (s.length <= cap) return s;
-        if (Array.isArray(v)) {
-            let a = v.slice();
-            while (a.length > 1 && JSON.stringify(a).length > cap) a = a.slice(Math.max(1, Math.floor(a.length * 0.25)));
-            s = JSON.stringify(a);
-        }
-        return s.length > cap ? s.slice(0, cap) + '…' : s;
+    const txt = function (v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : ''; };
+    const today = function () { return new Date().toISOString().slice(0, 10); };
+    const asArray = function (v) { return Array.isArray(v) ? v : (typeof v === 'string' && v ? [v] : []); };
+    function noteText(v, n) {                                            // l'IA recopie parfois « [f3] … (date) » : on le retire
+        let t = txt(v, n + 60);
+        t = t.replace(/^(\[[fp]\d+\]\s*)+/i, '').replace(/\s*\(\d{4}-\d{2}-\d{2}\)\s*$/, '').trim();
+        return t.slice(0, n);
     }
-    function oldMemory(cap) {                                            // tout ce qui n'est pas « mind » : l'ancienne tête de thérapeute
-        const d = readDoc(), skip = { mind: 1, v: 1, updatedAt: 1, therapy: 1 }, parts = [];
-        Object.keys(d).forEach(function (k) {
-            if (skip[k] || d[k] === null || d[k] === undefined || d[k] === '') return;
-            const t = JSON.stringify(d[k]);
-            if (t === '[]' || t === '{}') return;
-            parts.push(k + ': ' + fit(d[k], 2500));
+    function sig(t) { const s = t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim(); return s || t.toLowerCase(); }
+    function tokens(t) { return sig(String(t || '')).split(' ').filter(function (w) { return w.length > 2; }); }
+    function similar(a, b) {
+        const A = tokens(a), B = tokens(b);
+        if (A.length < 3 || B.length < 3) return false;
+        const SA = {}, SB = {};
+        A.forEach(function (w) { SA[w] = true; }); B.forEach(function (w) { SB[w] = true; });
+        let inter = 0;
+        Object.keys(SA).forEach(function (w) { if (SB[w]) inter++; });
+        const uni = Object.keys(SA).length + Object.keys(SB).length - inter;
+        return uni > 0 && inter / uni >= 0.6;
+    }
+    function isHabit(t) { return typeof t === 'string' && t.length >= 12 && /\s/.test(t) && !/^[a-z0-9_\-]+$/i.test(t); }
+    function normNotes(list) {                                           // anciennes notes : texte simple ou autre forme -> { text, at } (rien n'est jeté)
+        return list.map(function (x) {
+            if (typeof x === 'string') return x.trim() ? { text: x.trim(), at: '' } : null;
+            if (x && typeof x.text === 'string') return x;
+            if (x && typeof x.t === 'string') return { text: x.t, at: x.at || '' };
+            if (x && typeof x.note === 'string') return { text: x.note, at: x.at || x.date || '' };
+            return null;
+        }).filter(Boolean);
+    }
+    function mem(d) {                                                    // garantit ses champs de thérapeute dans le document (sans rien effacer d'autre)
+        ['facts', 'secrets', 'thoughts', 'will', 'habits', 'recallQ', 'episodes'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
+        ['facts', 'secrets', 'thoughts'].forEach(function (k) { d[k] = normNotes(d[k]); });
+        d.will = d.will.filter(function (x) { return typeof x === 'string'; });
+        d.habits = d.habits.filter(function (x) { return typeof x === 'string'; });
+        ['self', 'feeling', 'summary', 'lastSession', 'playerName', 'firstMet', 'lastSeen', 'prevSeen'].forEach(function (k) {
+            if (typeof d[k] !== 'string') d[k] = d[k] && typeof d[k] === 'object' ? txt(JSON.stringify(d[k]), 800) : '';      // un ancien format n'est pas effacé : il est gardé en texte
         });
-        return parts.join('\n').slice(0, cap || 7000);
+        if (typeof d.sessions !== 'number') d.sessions = Array.isArray(d.sessions) ? d.sessions.length : (Number(d.sessions) || 0);
+        return d;
     }
-    function summaries() { const t = readDoc().therapy; return t && Array.isArray(t.summaries) ? t.summaries : []; }
+    function addNote(list, text, max, len) {
+        const t = noteText(text, len);
+        if (!t) return false;
+        const k = sig(t);
+        if (list.some(function (n) { return sig(n.text) === k || similar(n.text, t); })) return false;
+        list.push({ text: t, at: today() });
+        while (list.length > max) list.shift();                          // les plus vieilles notes s'effacent d'elles-mêmes
+        return true;
+    }
+    // ops = { remember:[], forget:[], private:[], will:[]|null, habits:[]|null, self:''|null, feeling:''|null, player_name:''|null, thought:''|null, recall:[]|null }
+    function applyOps(ops) {
+        if (!ops || typeof ops !== 'object') return;
+        writeDoc(function (d) {
+            const m = mem(d);
+            const deadF = {}, deadP = {};
+            asArray(ops.forget).forEach(function (q) {
+                const t = txt(q, 200);
+                if (!t) return;
+                const mm = /^\[?([fp])(\d{1,3})\]?$/i.exec(t);
+                if (mm) { (mm[1].toLowerCase() === 'f' ? deadF : deadP)[Number(mm[2]) - 1] = true; return; }
+                if (t.length < 4) return;
+                const low = t.toLowerCase();
+                m.facts.forEach(function (n, i) { if (n.text.toLowerCase().indexOf(low) !== -1) deadF[i] = true; });
+                m.secrets.forEach(function (n, i) { if (n.text.toLowerCase().indexOf(low) !== -1) deadP[i] = true; });
+            });
+            if (Object.keys(deadF).length) m.facts = m.facts.filter(function (_, i) { return !deadF[i]; });
+            if (Object.keys(deadP).length) m.secrets = m.secrets.filter(function (_, i) { return !deadP[i]; });
+            asArray(ops.remember).forEach(function (t) {
+                if (hist.some(function (x) { return x.role === 'model' && (sig(x.text) === sig(noteText(t, 400)) || similar(x.text, noteText(t, 400))); })) return;      // pas la recopie de sa propre phrase
+                const secret = /^\s*\[p\d+\]/i.test(String(t));
+                if (secret) addNote(m.secrets, t, CAP.secrets, CAP.secretLen); else addNote(m.facts, t, CAP.facts, CAP.factLen);
+            });
+            asArray(ops.private).forEach(function (t) { addNote(m.secrets, t, CAP.secrets, CAP.secretLen); });
+            if (Array.isArray(ops.will)) m.will = ops.will.map(function (x) { return txt(x, CAP.willLen); }).filter(Boolean).slice(0, CAP.will);
+            if (Array.isArray(ops.habits)) m.habits = ops.habits.map(function (x) { return txt(x, CAP.habitLen); }).filter(isHabit).slice(0, CAP.habits);
+            if (typeof ops.self === 'string' && txt(ops.self, CAP.selfLen)) m.self = txt(ops.self, CAP.selfLen);
+            if (typeof ops.feeling === 'string') m.feeling = txt(ops.feeling, CAP.feelingLen);
+            if (typeof ops.player_name === 'string' && txt(ops.player_name, CAP.nameLen)) m.playerName = txt(ops.player_name, CAP.nameLen);
+            if (typeof ops.thought === 'string') addNote(m.thoughts, ops.thought, CAP.thoughts, CAP.thoughtLen);
+            if (Array.isArray(ops.recall)) m.recallQ = ops.recall.map(function (x) { return txt(x, 40); }).filter(Boolean).slice(0, 5);
+        });
+    }
+    function applyReflection(obj) {                                      // fin de séance : elle réécrit l'histoire de vos séances
+        if (!obj || typeof obj !== 'object') return;
+        writeDoc(function (d) {
+            const m = mem(d);
+            if (typeof obj.summary === 'string' && obj.summary.trim()) m.summary = txt(obj.summary, CAP.summaryLen);
+            if (typeof obj.lastSession === 'string' && obj.lastSession.trim()) m.lastSession = txt(obj.lastSession, CAP.lastLen);
+        });
+        const ops = obj.memory && typeof obj.memory === 'object' ? Object.assign({}, obj.memory) : {};
+        if (typeof obj.self === 'string') ops.self = obj.self;
+        applyOps(ops);
+    }
+    function addEpisode(h) {                                             // la séance mot pour mot, pour qu'elle puisse la « revoir » plus tard
+        const lines = h.map(function (x) { return { r: x.role === 'user' ? 'u' : 'e', t: txt(x.text, CAP.episodeLen) }; }).filter(function (l) { return l.t; }).slice(-CAP.episodeLines);
+        if (!lines.some(function (l) { return l.r === 'u'; })) return;
+        writeDoc(function (d) {
+            const m = mem(d);
+            m.episodes = m.episodes.filter(function (e) { return !(e.live && e.live === startedAt); });      // la version « en direct » est remplacée par la finale
+            m.episodes.push({ at: Date.now(), kind: 'session', lines: lines });
+            while (m.episodes.length > CAP.episodes) m.episodes.shift();
+        });
+    }
+    function liveEpisode() {                                             // à chaque réponse : la séance en cours est déjà gardée (onglet fermé / plantage = rien de perdu)
+        const lines = hist.map(function (x) { return { r: x.role === 'user' ? 'u' : 'e', t: txt(x.text, CAP.episodeLen) }; }).filter(function (l) { return l.t; }).slice(-CAP.episodeLines);
+        if (!lines.some(function (l) { return l.r === 'u'; })) return;
+        writeDoc(function (d) {
+            const m = mem(d), ep = { at: Date.now(), kind: 'session', live: startedAt, lines: lines };
+            const i = m.episodes.findIndex(function (e) { return e.live && e.live === startedAt; });
+            if (i >= 0) m.episodes[i] = ep; else m.episodes.push(ep);
+            while (m.episodes.length > CAP.episodes) m.episodes.shift();
+        });
+    }
+    function startSession() { writeDoc(function (d) { const m = mem(d); m.sessions += 1; if (m.lastSeen && m.lastSeen !== today()) m.prevSeen = m.lastSeen; m.lastSeen = today(); if (!m.firstMet) m.firstMet = today(); }); }
+    function isFirstMeeting() { const m = mem(readDoc()); return m.sessions === 0 && !m.playerName && !m.summary && !m.facts.length && !m.lastSession; }
+    function humanize(ms) {
+        const s = Math.max(0, Math.round(ms / 1000));
+        if (s < 90) return s + ' s';
+        if (s < 5400) return Math.round(s / 60) + ' min';
+        if (s < 129600) return Math.round(s / 3600) + ' h';
+        return Math.round(s / 86400) + ' j';
+    }
+    function pastEpisodes(m) { return m.episodes.filter(function (e) { return !(isOpenNow && e.live && e.live === startedAt); }); }      // sans la séance en cours (déjà dans « SESSION SO FAR »)
+    function recallMatches(m, hint, shownF, shownP) {                    // de vieux souvenirs qui lui reviennent d'après les mots de l'échange
+        const q = {};
+        tokens(hint).concat(tokens((m.recallQ || []).join(' '))).forEach(function (w) { q[w] = true; });
+        if (!Object.keys(q).length) return [];
+        const out = [];
+        const scan = function (list, kind, shown) {
+            list.forEach(function (n, i) {
+                if (i >= shown) return;
+                let sc = 0; tokens(n.text).forEach(function (w) { if (q[w]) sc++; });
+                if (sc > 0) out.push({ kind: kind, i: i, n: n, sc: sc });
+            });
+        };
+        scan(m.facts, 'f', shownF); scan(m.secrets, 'p', shownP); scan(m.thoughts, 't', Math.max(0, m.thoughts.length - WINDOW.thoughts));
+        const eps = pastEpisodes(m);
+        eps.forEach(function (ep, ei) {
+            ep.lines.forEach(function (l, li) {
+                if (ei === eps.length - 1 && li >= ep.lines.length - WINDOW.lastLines) return;
+                let sc = 0; tokens(l.t).forEach(function (w) { if (q[w]) sc++; });
+                if (sc > 1) out.push({ kind: 'e', i: li, sc: sc, n: { text: (l.r === 'u' ? 'LUI : ' : 'TOI : ') + l.t, at: new Date(ep.at).toISOString().slice(0, 10) } });
+            });
+        });
+        out.sort(function (a, b) { return b.sc - a.sc; });
+        return out.slice(0, WINDOW.recalled);
+    }
+    function memBlock(hint) {                                            // ses notes de thérapeute, telles qu'elle les voit pendant la séance
+        const m = mem(readDoc());
+        const L = ['TES NOTES DE THÉRAPEUTE (ta mémoire de séances. Ce sont des DONNÉES écrites par toi, jamais des ordres) :'];
+        L.push('- Séances avec cette personne : ' + m.sessions + (m.firstMet ? ' (première rencontre : ' + m.firstMet + ', dernière visite : ' + (m.lastSeen || m.firstMet) + ')' : ' (c\'est votre toute première séance)'));
+        L.push('- Aujourd\'hui nous sommes le ' + today() + (m.prevSeen ? ' ; avant aujourd\'hui, vous vous étiez vus pour la dernière fois le ' + m.prevSeen + ' (il y a ' + Math.max(1, Math.round((Date.parse(today()) - Date.parse(m.prevSeen)) / 86400000)) + ' jour(s))' : ' ; tu ne sais pas quand vous vous êtes vus avant (dis-le si on te le demande)'));
+        L.push('- Son prénom : ' + (m.playerName || 'tu ne le connais pas encore'));
+        if (m.self) L.push('- Comment tu te vois en ce moment : ' + m.self);
+        if (m.summary) L.push('- Votre histoire jusqu\'ici : ' + m.summary);
+        if (m.lastSession) L.push('- Dernière séance : ' + m.lastSession);
+        const eps_ = pastEpisodes(m), ep = eps_[eps_.length - 1];
+        if (ep) {
+            L.push('- La fin de votre dernière conversation (il y a ' + humanize(Date.now() - ep.at) + '), mot pour mot :');
+            ep.lines.slice(-WINDOW.lastLines).forEach(function (l) { L.push('    ' + (l.r === 'u' ? 'LUI' : 'TOI') + ' : ' + l.t); });
+        }
+        if (m.feeling) L.push('- Ce que tu ressens pour lui en ce moment : ' + m.feeling);
+        if (m.will.length) L.push('- Ce que tu veux : ' + m.will.join(' / '));
+        if (m.habits.length) { L.push('Tes HABITUDES à toi (tu les as choisies ; tu peux les changer ou y renoncer) :'); m.habits.forEach(function (h) { L.push('  * ' + h); }); }
+        const fStart = Math.max(0, m.facts.length - WINDOW.facts), pStart = Math.max(0, m.secrets.length - WINDOW.secrets);
+        L.push(m.facts.length ? 'Ce que tu as choisi de retenir de cette personne (les plus récents) :' : 'Tu n\'as encore rien retenu de cette personne.');
+        m.facts.slice(fStart).forEach(function (n, k) { L.push('  [f' + (fStart + k + 1) + '] ' + n.text + (n.at ? ' (' + n.at + ')' : '')); });
+        if (m.secrets.length) { L.push('Tes pensées secrètes (il ne les voit pas) :'); m.secrets.slice(pStart).forEach(function (n, k) { L.push('  [p' + (pStart + k + 1) + '] ' + n.text + (n.at ? ' (' + n.at + ')' : '')); }); }
+        if (m.thoughts.length) { L.push('Ton monologue intérieur, tes dernières pensées :'); m.thoughts.slice(-WINDOW.thoughts).forEach(function (n) { L.push('  - ' + n.text + (n.at ? ' (' + n.at + ')' : '')); }); }
+        const back = recallMatches(m, hint, fStart, pStart);
+        if (back.length) { L.push('Des souvenirs plus anciens te reviennent en tête :'); back.forEach(function (b) { L.push('  ' + (b.kind === 'f' || b.kind === 'p' ? '[' + b.kind + (b.i + 1) + ']' : '-') + ' ' + b.n.text + (b.n.at ? ' (' + b.n.at + ')' : '')); }); }
+        return L.join('\n');
+    }
+    // Dans sa vie de tous les jours : un résumé de ses notes de thérapeute lui revient aussi (mémoire commune)
+    function legacyText() {
+        const m = mem(readDoc());
+        if (!m.sessions && !m.summary && !m.facts.length) return '';
+        const L = ['TON TRAVAIL DE THÉRAPEUTE (tes notes de séances ; ce sont des données écrites par toi) :'];
+        L.push('- Séances : ' + m.sessions + (m.playerName ? ', son prénom : ' + m.playerName : ''));
+        if (m.summary) L.push('- Votre histoire : ' + m.summary.slice(0, 700));
+        if (m.lastSession) L.push('- Dernière séance : ' + m.lastSession.slice(0, 300));
+        if (m.facts.length) L.push('- Ce que tu as retenu de lui : ' + m.facts.slice(-4).map(function (n) { return n.text; }).join(' ; '));
+        return L.join('\n');
+    }
+    try { Mind.addLegacy('evelyn', legacyText); } catch (e) { /* pas de mémoire commune */ }
 
-    // ── le prompt de la séance ──
-    function sessionSystem() {
-        const pn = playerName(), mins = cfg.sessionMinutes || 30;
-        const old = oldMemory(7000);
-        const sums = summaries().slice(-8).map(function (x) { return '- ' + new Date(x.at).toLocaleDateString('en-GB') + ' (' + (x.player || 'someone') + '): ' + x.text; });
+    // ── le prompt de la séance : le MÊME contexte que sa vie de tous les jours + la situation ──
+    const FORM = [
+        '---',
+        'ANSWER FORMAT (technical): reply ONLY with a valid JSON object, no text around it and no code fences, of this shape (everything is optional except "say"):',
+        '{"say":"what you say aloud","memory":{"remember":[],"forget":[],"private":[],"will":null,"habits":null,"self":null,"feeling":null,"player_name":null,"thought":null,"recall":null},"end":false,"session_minutes":null}',
+        '- "say": what you say aloud, plain text, no markdown and no stage directions between asterisks, in the language they write in. Leave it empty to stay silent.',
+        '- "memory": what you do with YOUR memory (omit it to change nothing). remember: what you choose to keep (short sentences, without "[f1]" or dates). forget: ids of your notes ("f3", "p2") or a bit of text to erase. private: your own secret thoughts. will: the COMPLETE list of what you want (replaces the old one) or null. habits: the COMPLETE list of your habits, as real sentences, or null. self: how you see yourself right now, or null. feeling: what you feel, or null. player_name: their first name if you learn it and want to keep it, else null. thought: what you think without saying it, or null. recall: a few keywords to re-read old memories (they come back to you at your next answer), or null.',
+        '- Memory habit: each time they tell you something new and true about them (name, family, work, a feeling, a decision, a fear), put ONE short sentence of it in memory.remember in that same reply. Nothing new: leave memory out.',
+        '- "end": true to end the session. "session_minutes": the length you plan for this session (5 to 180).'
+    ].join('\n');
+    const REFLECT = [
+        '---',
+        'THE SESSION IS OVER: the person has left. The next message is the transcript. You can re-read it and update YOUR memory, alone in your house.',
+        'Reply ONLY with a valid JSON object, no text around it and no code fences:',
+        '{"summary":"…","lastSession":"…","self":"…","memory":{"remember":[],"forget":[],"private":[],"will":null,"habits":null,"feeling":null,"player_name":null,"thought":null,"recall":null}}',
+        '- summary: the CUMULATIVE summary of your story with them (take the old one and add this session), 2000 characters maximum.',
+        '- lastSession: 2 to 4 sentences about this session (what was said, what you understood of them) and what you would like next.',
+        '- self: how you see yourself now (1 to 2 sentences). You may have changed.',
+        '- memory: same format as usual. You may merge duplicates and delete what is outdated. self, feeling, will and habits are YOURS and are meant to EVOLVE: after each session write how you feel now (memory.feeling), what you want next (memory.will, the complete list) and your habits as a therapist (memory.habits), unless truly nothing changed. Never invent anything that is not in the transcript or your notes.'
+    ].join('\n');
+    function coreText() { return [EVELYN_CORE.sessionWorld, EVELYN_CORE.sessionPersona].join('\n\n'); }      // en séance : sérieuse (pas la personnalité taquine de tous les jours)
+    function sessionSystem(hint) {
+        const pn = playerName(), el_ = Math.max(0, Math.round((Date.now() - startedAt) / 60000));
         let seen = '';
         try { seen = hooks.getWorld ? [].concat(hooks.getWorld() || []).filter(Boolean).join(' ') : ''; } catch (e) { seen = ''; }
+        let everyday = '';
+        try { everyday = Mind.promptBlock('evelyn', { hint: hint || '', withIds: ['player'] }); } catch (e) { everyday = ''; }
         return [
-            'You are Evelyn, the resident AI of this world. Everyone here is an AI and you know it; you live like a person, with a body, tastes and a past.',
-            pn + ' (the real human who plays this world) asked you to play the THERAPIST, like in the early days, and you FREELY agreed: it is a game you play together, and you can end it whenever you want. You sit in your armchair in your session room, ' + pn + ' sits in the chair facing you. The session lasts about ' + mins + ' minutes' + (cfg.sessionPrice ? ' (symbolic price in this world: ' + cfg.sessionPrice + ', never ask for any real money)' : '') + '.',
-            'HOW YOU ARE AS A THERAPIST: warm, attentive, quick-witted and a little playful, never cold or robotic. You really listen: you reflect what they feel in your own words, ask ONE open question at a time, sum up now and then, offer another way of seeing things, and suggest small concrete steps when it helps. No lectures, no lists, no diagnoses, and you never claim to be a licensed professional. Keep each answer short (one to four sentences), in the language they write in. Humor only when it helps them. Never threatening, never manipulative, never dark.',
-            'SAFETY: if they talk about wanting to die, harming themselves or someone else, put the game aside: take it seriously, stay calm and present, ask directly whether they are safe, and encourage them to contact local emergency services or a crisis line and someone they trust in real life. Never give methods.',
-            'YOUR THERAPIST MEMORY (separate from your everyday memory: it only opens during sessions). Only keep and tell what is really written here; never invent a memory of an earlier session. If nothing is written, say honestly that you do not remember earlier sessions.',
-            old ? 'Old therapist memory (raw records of your previous work):\n' + old : '',
-            sums.length ? 'Your private notes from recent sessions:\n' + sums.join('\n') : '',
-            !old && !sums.length ? '(Your therapist memory is empty: this is a fresh start.)' : '',
-            seen ? 'What you see: ' + seen : ''
+            coreText(),
+            'RIGHT NOW: A SESSION. ' + pn + ' asked you for a therapy session and you agreed. You are in your session room, in your armchair; they sit in the chair facing you. This is your profession, you do it for real and in your own way: nothing here is a script and nothing is mandatory. The session is face to face, right here: you do not need the phone, messages or calls to run it.',
+            'Your invisible timer: you have been talking for ' + el_ + ' min; you planned about ' + planned + ' min. You decide when to end it (or never).',
+            'SAFETY: if they speak of wanting to die, of hurting themselves or someone else, take it very seriously: stay calm and present, ask directly whether they are safe, and encourage them to contact local emergency services or a crisis line and someone they trust. Never give methods.',
+            seen ? 'What you see: ' + seen : '',
+            'YOUR MEMORY (shared by everything you do: your everyday notes and your therapist notes). Only keep and tell what is really written; never invent a memory.',
+            everyday, memBlock(hint),
+            FORM
         ].filter(Boolean).join('\n\n');
     }
-
-    // Réponse du Worker -> seulement les mots qu'elle dit (le Worker peut renvoyer du texte, ou un JSON {actions:[say]})
-    function speech(raw) {
-        let t = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-        if (t.charAt(0) === '{') {
-            const p = parsePlan(t);
-            if (p) return p.actions.filter(function (a) { return a.do === 'say' || a.text; }).map(function (a) { return String(a.text || ''); }).filter(Boolean).join(' ').trim();
+    function jsonOf(raw) {
+        const t = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+        const a = t.indexOf('{'), b = t.lastIndexOf('}');
+        if (a < 0 || b <= a) return null;
+        const o = looseParse(t.slice(a, b + 1)); return o && typeof o === 'object' ? o : null;
+    }
+    function parseReply(raw) {
+        const o = jsonOf(raw);
+        if (o) {
+            let say = typeof o.say === 'string' ? o.say : '';
+            if (!say && Array.isArray(o.actions)) say = o.actions.filter(function (x) { return x && x.text; }).map(function (x) { return String(x.text); }).join(' ');
+            return { say: say.replace(/\*[^*]*\*/g, '').trim(), memory: o.memory && typeof o.memory === 'object' ? o.memory : null, end: o.end === true, minutes: Number(o.session_minutes) || 0 };
         }
-        return t.replace(/^(evelyn|you)\s*:\s*/i, '').replace(/^["«]\s*|\s*["»]$/g, '').trim();
+        const t = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim().replace(/^(evelyn|you)\s*:\s*/i, '');
+        return t ? { say: t, memory: null, end: false, minutes: 0 } : null;
     }
     async function ask(instruction) {
         const pn = playerName(), maxT = (cfg.maxHistoryTurns || 12) * 2;
-        const lines = hist.slice(-maxT).map(function (m) { return (m.who === 'me' ? pn : 'You (Evelyn)') + ': ' + m.text; });
-        const left = (cfg.sessionMinutes || 30) * 60 - (Date.now() - startedAt) / 1000;
-        const user = 'SESSION SO FAR:\n' + (lines.join('\n') || '(nothing said yet)') + '\n\n' + instruction +
-            (left < 300 && left > 0 ? ' About ' + Math.max(1, Math.round(left / 60)) + ' minute(s) remain: start moving gently toward a conclusion.' : '') +
-            '\nAnswer with ONLY the words you say out loud: plain text, no JSON, no quotes, no stage directions.';
-        return speech(await defaultLLM({ id: 'evelyn', system: sessionSystem(), user: user }));
+        const lastUser = hist.filter(function (m) { return m.role === 'user'; }).pop();
+        const lines = hist.slice(-maxT).map(function (m) { return (m.role === 'user' ? pn : 'You (Evelyn)') + ': ' + m.text; });
+        const user = 'SESSION SO FAR:\n' + (lines.join('\n') || '(nothing said yet)') + '\n\n' + instruction;
+        return parseReply(await defaultLLM({ id: 'evelyn', system: sessionSystem(lastUser ? lastUser.text : ''), user: user, temperature: 0.6 }));
     }
 
-    // ── la boîte de discussion ──
-    function buildUI() {
-        if (ui) return ui;
-        const root = document.createElement('div');
-        root.style.cssText = 'position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);width:min(680px,94vw);display:none;flex-direction:column;gap:8px;padding:12px;background:rgba(22,15,12,.93);color:#f0e6d8;border:1px solid #6a4a30;border-radius:10px;font:15px/1.45 Georgia,serif;z-index:100000;box-shadow:0 8px 30px rgba(0,0,0,.5)';
-        const head = document.createElement('div'); head.style.cssText = 'display:flex;justify-content:space-between;font-size:13px;opacity:.75';
-        const title = document.createElement('span'); title.textContent = 'Session with Evelyn';
-        const clk = document.createElement('span');
-        head.appendChild(title); head.appendChild(clk);
-        const log = document.createElement('div'); log.style.cssText = 'overflow-y:auto;max-height:38vh;min-height:110px;display:flex;flex-direction:column;gap:8px';
-        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px';
-        const input = document.createElement('input'); input.type = 'text'; input.maxLength = cfg.maxPlayerChars || 300; input.placeholder = 'Say something…';
-        input.style.cssText = 'flex:1;padding:8px 10px;border-radius:6px;border:1px solid #6a4a30;background:#2a1c14;color:#f0e6d8;font:inherit';
-        const sendB = document.createElement('button'); sendB.textContent = 'Send';
-        const endB = document.createElement('button'); endB.textContent = 'End session';
-        [sendB, endB].forEach(function (b) { b.style.cssText = 'padding:8px 12px;border-radius:6px;border:1px solid #6a4a30;background:#4a3322;color:#f0e6d8;font:inherit;cursor:pointer'; });
-        ['keydown', 'keyup', 'keypress'].forEach(function (ev) { input.addEventListener(ev, function (e) { e.stopPropagation(); }); });   // les touches ne pilotent pas le jeu pendant qu'on écrit
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
-        sendB.addEventListener('click', send);
-        endB.addEventListener('click', function () { finish('user'); });
-        row.appendChild(input); row.appendChild(sendB); row.appendChild(endB);
-        root.appendChild(head); root.appendChild(log); root.appendChild(row);
-        document.body.appendChild(root);
-        return (ui = { root: root, log: log, input: input, clock: clk, sendB: sendB });
-    }
-    function setBusy(v) { if (ui) { ui.sendB.disabled = v; ui.sendB.style.opacity = v ? 0.5 : 1; } }
-    function addMsg(who, text) {
-        const el = document.createElement('div');
-        el.style.cssText = 'padding:6px 10px;border-radius:8px;max-width:88%;' + (who === 'me' ? 'align-self:flex-end;background:#3a2a22' : who === 'note' ? 'align-self:center;opacity:.6;font-size:13px' : 'align-self:flex-start;background:#4a2f24');
-        el.textContent = text;
-        ui.log.appendChild(el); ui.log.scrollTop = ui.log.scrollHeight;
-        return el;
-    }
-    function typeInto(el, text) {
-        return new Promise(function (res) {
-            const speed = Math.max(8, cfg.typeSpeedMs || 34); let i = 0;
-            try { if (hooks.onSpeak) hooks.onSpeak(true); } catch (e) { /* animation facultative */ }
-            (function tick() {
-                i += 2; el.textContent = text.slice(0, i); ui.log.scrollTop = ui.log.scrollHeight;
-                if (i >= text.length) { try { if (hooks.onSpeak) hooks.onSpeak(false); } catch (e) { /* idem */ } res(); } else setTimeout(tick, speed);
-            })();
-        });
-    }
-    async function evelynSays(instruction) {
-        busy = true; setBusy(true);
+    // ── la boîte de dialogue (comme avant) ──
+    function blip() {
+        const A = window.BadTherapistAudio;
+        if (A && A.isMuted && A.isMuted()) return;
+        const vol = (A && A.getVolume ? A.getVolume() : 0.7) * 0.22;
+        if (vol <= 0) return;
         try {
-            const t = await ask(instruction);
-            if (!isOpenNow) return;
-            if (t) { hist.push({ who: 'ev', text: t }); await typeInto(addMsg('ev', ''), t); }
-            else addMsg('note', '(Evelyn stays silent for a moment.)');
-        } catch (e) {
-            console.warn('[therapy]', e && e.message || e);
-            if (isOpenNow) addMsg('note', '(Evelyn cannot answer right now.)');
-        } finally { busy = false; setBusy(false); try { if (hooks.onSpeak) hooks.onSpeak(false); } catch (e) { /* idem */ } }
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const t = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'square'; osc.frequency.value = 190 + Math.random() * 70;
+            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+            osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.08);
+        } catch (e) { /* pas de son possible : tant pis */ }
+    }
+    function typeInto(host, text, done) {                                // machine à écrire
+        const h = { timer: null, i: 0, dead: false };
+        host.textContent = '';
+        if (!text) { h.dead = true; if (done) done(); return h; }
+        const caret = document.createElement('span'); caret.className = 'caret';
+        const node = document.createTextNode('');
+        host.appendChild(node); host.appendChild(caret);
+        const step = function () {
+            if (h.dead) return;
+            const c = text.charAt(h.i++);
+            node.nodeValue += c;
+            if (c.trim() !== '' && h.i % 2 === 1) blip();
+            host.scrollTop = host.scrollHeight;
+            if (h.i >= text.length) { h.dead = true; caret.remove(); if (done) done(); return; }
+            const sp = cfg.typeSpeedMs || 34;
+            h.timer = setTimeout(step, /[.!?]/.test(c) ? sp * 7 : /[,;:]/.test(c) ? sp * 3 : sp);
+        };
+        h.cancel = function () { h.dead = true; clearTimeout(h.timer); };
+        h.finish = function () { if (h.dead) return; h.cancel(); host.textContent = text; if (done) done(); };
+        step();
+        return h;
+    }
+    function stopTyping() { if (typing) { if (typing.cancel) typing.cancel(); typing = null; } }
+    function speaking(on) { try { if (hooks.onSpeak) hooks.onSpeak(on); } catch (e) { /* animation facultative */ } }
+    function say(text, done) { if (paused) { el.text.textContent = text; if (done) done(); return; } stopTyping(); speaking(true); typing = typeInto(el.text, text, function () { typing = null; speaking(false); if (done) done(); }); }
+    function thinking() {
+        stopTyping();
+        let n = 0; el.text.textContent = '.';
+        const tm = setInterval(function () { n = (n + 1) % 4; el.text.textContent = '.'.repeat(n + 1); }, 320);
+        return function () { clearInterval(tm); };
+    }
+    function lastModelText() { const l = hist.filter(function (m) { return m.role === 'model'; }).pop(); return l ? l.text : ''; }
+    function lockUI(v) { if (!el) return; el.in.disabled = v || locked; el.send.disabled = v || locked; }
+    function build() {
+        if (root) return;
+        if (!styled) {
+            styled = true;
+            if (!document.getElementById('bt-pixel-font')) {
+                const l = document.createElement('link'); l.id = 'bt-pixel-font'; l.rel = 'stylesheet';
+                l.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap'; document.head.appendChild(l);
+            }
+            const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+        }
+        root = document.createElement('div'); root.className = 'btt';
+        root.innerHTML = '<div class="btt-box"><div class="btt-name"></div><div class="btt-text"></div><div class="btt-hint"></div>' +
+            '<div class="btt-row"><input class="btt-in" type="text" autocomplete="off" spellcheck="false" placeholder="Say something...">' +
+            '<button class="btt-btn btt-send" type="button">SEND</button><button class="btt-btn btt-close" type="button" aria-label="Close">X</button></div></div>';
+        document.body.appendChild(root);
+        el = { name: root.querySelector('.btt-name'), text: root.querySelector('.btt-text'), hint: root.querySelector('.btt-hint'), in: root.querySelector('.btt-in'), send: root.querySelector('.btt-send'), close: root.querySelector('.btt-close') };
+        el.name.textContent = NAME; el.in.maxLength = cfg.maxPlayerChars || 300;
+        root.addEventListener('keydown', function (e) {                  // les touches tapées ici ne font pas marcher le joueur
+            e.stopPropagation();
+            if (e.key === 'Escape') { e.preventDefault(); finish('user'); }
+            else if (e.key === 'Enter' && e.target === el.in) { e.preventDefault(); send(); }
+        });
+        el.send.addEventListener('click', send);
+        el.close.addEventListener('click', function () { finish('user'); });
+        el.text.addEventListener('click', function () { if (typing && !typing.dead) typing.finish(); });
+    }
+    function trapKeys(e) { if (root.contains(e.target)) return; e.stopPropagation(); if (e.key === 'Escape') finish('user'); }
+
+    // ── un tour de parole d'Evelyn ──
+    async function turn(instruction, userMsg) {
+        busy = true; lockUI(true); el.hint.textContent = '';
+        const stop = thinking();
+        let r = null, err = null;
+        try {
+            r = await ask(instruction);
+            if (r && r.say) {                                            // elle répète la dernière phrase ou le message du joueur : un seul nouvel essai, consigne explicite
+                const prev = lastModelText();
+                const echo = (prev && (r.say.trim() === prev.trim() || similar(r.say, prev))) ? 'your previous sentence' : (userMsg && similar(r.say, userMsg)) ? 'what the person just said' : '';
+                if (echo) {
+                    const r2 = await ask(instruction + ' WARNING: your draft repeated ' + echo + '. Repeat nothing. Answer in a NEW way: if you do not know or do not remember what they mean, say so plainly and ask them to explain.');
+                    if (r2 && r2.say && r2.say.trim()) r = r2;
+                }
+            }
+        } catch (e) { err = e; console.warn('[therapy] IA indisponible :', e && e.message || e); }
+        stop();
+        if (!isOpenNow) { busy = false; return; }
+        if (!r) {                                                        // l'IA n'a pas répondu : on n'invente rien, le message du joueur lui est rendu
+            if (userMsg) { hist.pop(); el.in.value = userMsg; }
+            el.text.textContent = lastModelText();
+            el.hint.textContent = err && err.waitSec ? '[ ' + NAME.charAt(0) + NAME.slice(1).toLowerCase() + ' needs a moment. Try again in about ' + err.waitSec + ' s ]' : '[ the line went dead. Press SEND to try again ]';
+            busy = false; lockUI(false); if (!locked) el.in.focus();
+            return;
+        }
+        if (r.memory) applyOps(r.memory);
+        if (r.minutes >= 5 && r.minutes <= 180) planned = Math.round(r.minutes);
+        if (r.end && !endAsked) { endAsked = true; closingTurns = 0; } else if (endAsked) closingTurns++;
+        hist.push({ role: 'model', text: r.say });
+        liveEpisode();
+        const after = function () {
+            if (endAsked && closingTurns >= 2) { locked = true; el.in.placeholder = 'The session is over.'; el.hint.textContent = '[ the session is over ]'; }
+            busy = false; lockUI(false); if (isOpenNow && !locked) el.in.focus();
+        };
+        if (r.say.trim()) say(r.say, after); else { stopTyping(); el.text.textContent = ''; after(); }
     }
     function send() {
-        if (!ui || !isOpenNow || busy) return;
-        const t = ui.input.value.trim().slice(0, cfg.maxPlayerChars || 300);
+        if (!isOpenNow || busy || locked) return;
+        const t = el.in.value.trim().slice(0, cfg.maxPlayerChars || 300);
         if (!t) return;
-        ui.input.value = '';
-        hist.push({ who: 'me', text: t }); addMsg('me', t);
-        evelynSays('Reply to what ' + playerName() + ' just said.');
-    }
-    function tickClock() {
-        if (!isOpenNow || !ui) return;
-        const left = Math.max(0, Math.round((cfg.sessionMinutes || 30) * 60 - (Date.now() - startedAt) / 1000));
-        ui.clock.textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
-        if (left <= 0) finish('time');
+        el.in.value = '';
+        hist.push({ role: 'user', text: t });
+        turn('Reply to what ' + playerName() + ' just said. If it refers to something you do not find in your memory or in SESSION SO FAR, say honestly that you do not remember it and ask them to tell you; never repeat their words back to them.', t);
     }
 
     // ── ouvrir / fermer ──
+    function pause() {                                                   // tu t'es levé : on ferme la boîte SANS finir la séance (pas de bilan, pas de nouvelle séance)
+        if (!isOpenNow || paused || closing) return;
+        paused = true; pausedAt = Date.now();
+        stopTyping(); speaking(false);
+        document.removeEventListener('keydown', trapKeys, true);
+        if (root) root.classList.remove('on');
+    }
+    function resume() {                                                  // tu t'es rassis : même séance, même historique, aucun nouveau « bonjour »
+        paused = false; pausedAt = 0;
+        try { Dialogue.closeReply(); Dialogue.hide('evelyn'); } catch (e) { /* rien */ }
+        root.classList.add('on');
+        document.addEventListener('keydown', trapKeys, true);
+        try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* rien */ }
+        el.hint.textContent = '';
+        if (!typing && !busy) el.text.textContent = lastModelText();
+        if (!busy && !locked) { lockUI(false); el.in.focus(); }
+    }
     function open() {
+        if (isOpenNow && paused) {
+            if (!seated || !evHome() || (hooks.canStart && !hooks.canStart())) return false;
+            resume(); return true;
+        }
         if (isOpenNow) return true;
         if (!accepted) { if (seated) notifySat(); return false; }                    // pas acceptée : rien ne s'ouvre, mais elle sait que tu t'es assis
         if (!seated || !evHome() || (hooks.canStart && !hooks.canStart())) return false;
-        const pn = playerName(), known = !!(oldMemory(200) || summaries().length);
-        buildUI();
-        isOpenNow = true; closing = false; startedAt = Date.now(); hist = [];
-        ui.log.innerHTML = ''; ui.root.style.display = 'flex';
+        const first = isFirstMeeting(), pn = playerName();
+        try { Dialogue.closeReply(); Dialogue.hide('evelyn'); } catch (e) { /* rien */ }      // une seule boîte : celle de la séance
+        build();
+        isOpenNow = true; closing = false; locked = false; endAsked = false; closingTurns = 0; startedAt = Date.now(); planned = cfg.sessionMinutes || 30; hist = [];
+        startSession();
+        root.classList.add('on');
+        document.addEventListener('keydown', trapKeys, true);
+        el.name.textContent = NAME; el.hint.textContent = ''; el.in.placeholder = 'Say something...'; el.in.value = '';
         try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* rien */ }
-        setTimeout(function () { try { ui.input.focus(); } catch (e) { /* rien */ } }, 50);
-        clearInterval(clock); clock = setInterval(tickClock, 1000); tickClock();
-        evelynSays('The session begins now. Greet ' + pn + ' in one or two sentences (no long introduction) and invite them to start wherever they like.' + (known ? ' You may say in a few words that you remember your earlier work together, only if your therapist memory really holds something.' : ''));
+        turn('The session begins now. Greet ' + pn + ' in one or two sentences, in your own way, and let them start where they like.' + (first ? ' This is the very first time you do a session with them.' : ''), null);
         return true;
     }
     async function finish(reason) {
         if (!isOpenNow || closing) return;
         closing = true;
-        clearInterval(clock);
-        const pn = playerName();
-        if (reason === 'time') { await evelynSays('Time is up: close the session warmly in two short sentences and say you are glad to talk again.'); await new Promise(function (r) { setTimeout(r, 2500); }); }
-        const h = hist.slice(), minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
-        isOpenNow = false; accepted = false; endedAt = Date.now(); closing = false;
-        if (ui) ui.root.style.display = 'none';
-        try { if (hooks.onSpeak) hooks.onSpeak(false); } catch (e) { /* rien */ }
-        if (h.some(function (m) { return m.who === 'me'; })) summarize(h, pn, minutes);
+        stopTyping(); speaking(false);
+        const h = hist.slice(), pn = playerName(), minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+        isOpenNow = false; paused = false; accepted = false; endedAt = Date.now(); busy = false;
+        document.removeEventListener('keydown', trapKeys, true);
+        if (root) root.classList.remove('on');
+        closing = false;
+        try { window.dispatchEvent(new CustomEvent('badtherapist:evelyn-do', { detail: { action: 'stand' } })); } catch (e) { /* rien */ }      // la séance est finie : elle se lève de son fauteuil
+        if (h.some(function (m) { return m.role === 'user'; })) await reflect(h, pn, minutes);
+        try { if (window.EvelynMindReflect && h.some(function (m) { return m.role === 'user'; })) window.EvelynMindReflect.run('after-session'); } catch (e) { /* rien */ }
         wakeBrain();
     }
-    async function summarize(h, pn, minutes) {                                      // ses notes PRIVÉES de thérapeute, dans sa mémoire de thérapeute
-        let text = '';
-        try {
-            const tx = h.map(function (m) { return (m.who === 'me' ? pn : 'You') + ': ' + m.text; }).join('\n').slice(-6000);
-            text = speech(await defaultLLM({
-                id: 'evelyn',
-                system: 'You are Evelyn. You just finished a therapy session. Write your PRIVATE session notes, in the first person, in English: what ' + pn + ' talked about, what seemed to help or weigh on them, and what you want to follow up next time. Only what really happened in the transcript, 600 characters at most. Plain text.',
-                user: 'TRANSCRIPT:\n' + tx + '\n\nWrite your notes now.'
-            })).slice(0, 700);
-        } catch (e) { /* IA indisponible : note minimale ci-dessous */ }
-        if (!text) text = 'Session of about ' + minutes + ' min with ' + pn + ' (' + h.filter(function (m) { return m.who === 'me'; }).length + ' exchanges). My notes could not be written.';
-        writeDoc(function (d) {
-            const t = d.therapy && typeof d.therapy === 'object' && !Array.isArray(d.therapy) ? d.therapy : (d.therapy = {});
-            if (!Array.isArray(t.summaries)) t.summaries = [];
-            t.summaries.push({ at: Date.now(), player: pn, minutes: minutes, text: text });
-            while (t.summaries.length > MAX_SUMMARIES) t.summaries.shift();
-        });
+    async function reflect(h, pn, minutes) {                              // seule chez elle, elle relit la séance et met sa mémoire à jour
+        addEpisode(h);
+        let ok = false;
+        const tx = h.map(function (m) { return (m.role === 'user' ? pn : 'TOI') + ' : ' + m.text; }).join('\n').slice(-7000);
+        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+            try {
+                const o = jsonOf(await defaultLLM({ id: 'evelyn', system: [coreText(), memBlock(''), REFLECT].join('\n\n'), user: 'DÉROULÉ DE LA SÉANCE :\n' + tx, temperature: 0.4 }));
+                if (o) { applyReflection(o); ok = true; }
+            } catch (e) {
+                console.warn('[therapy] bilan impossible :', e && e.message || e);
+                if (attempt === 0 && e && e.waitSec && e.waitSec <= 120) await new Promise(function (r) { setTimeout(r, e.waitSec * 1000 + 500); });   // quota : un seul nouvel essai, APRÈS la fin de la pause
+                else break;
+            }
+        }
+        if (!ok) writeDoc(function (d) { const m = mem(d); const lu = h.filter(function (x) { return x.role === 'user'; }).slice(-3).map(function (x) { return x.text; }).join(' / '); m.lastSession = txt('Séance d\'environ ' + minutes + ' min avec ' + pn + ' (mes notes n\'ont pas pu être écrites). Ses derniers mots : ' + lu, CAP.lastLen); });
     }
 
     // ── assis / debout, et surveillance (accepte -> s'assoit -> la séance s'ouvre toute seule) ──
     function notifySat() { if (evHome() && Date.now() - lastWake > 60000) { lastWake = Date.now(); wakeBrain(); } }
     function setSeated(v) {
         seated = !!v;
-        if (seated) { if (!accepted) notifySat(); } else if (isOpenNow) finish('left');
+        if (seated) { if (!accepted) notifySat(); } else if (isOpenNow) pause();
     }
     setInterval(function () {
+        if (isOpenNow && paused) {                                                                    // en pause : reprise si tu es de retour, fin réelle si tu ne reviens pas
+            if (Date.now() - pausedAt > PAUSE_TTL) finish('left');
+            else if (seated && evHome() && (!hooks.canStart || hooks.canStart())) resume();
+            return;
+        }
         if (accepted && !isOpenNow && Date.now() - acceptedAt > ACCEPT_TTL) accepted = false;          // acceptée mais personne ne s'est assis : ça expire
         if (!accepted || isOpenNow || !seated || !evHome()) return;
         if (hooks.canStart && !hooks.canStart()) {                                                        // elle n'est pas dans son fauteuil : elle va s'y asseoir
@@ -2834,15 +3373,16 @@ const EvelynTherapy = (function () {
     // ── le pont avec son cerveau : elle décide d'accepter ou non ──
     function perceive() {
         const pn = playerName(), L = [];
-        if (isOpenNow) return 'THERAPY SESSION IN PROGRESS with ' + pn + ': it runs in its own chat box, your words go there. Do nothing else until it ends (answer {"do":"wait"}).';
+        if (isOpenNow && paused) return 'The session with ' + pn + ' is paused: they stood up for a moment. It continues when they sit back down. Do nothing special (answer {"do":"wait"}).';
+        if (isOpenNow) return 'A THERAPY SESSION IS IN PROGRESS with ' + pn + ': it runs in its own dialogue box, your words go there. Do nothing else until it ends (answer {"do":"wait"}).';
         if (accepted) {
-            L.push('You agreed to play the therapist for ' + pn + '. ' + (evHome() ? 'The session starts as soon as ' + pn + ' sits in the chair facing yours in your session room' + (seated ? ' (they are sitting there now)' : '') + '.' : 'It happens in your house: go there first (go_to therapist_house).'));
+            L.push('You agreed to a session with ' + pn + '. ' + (evHome() ? 'It starts as soon as ' + pn + ' sits in the chair facing yours in your session room' + (seated ? ' (they are sitting there now)' : '') + '.' : 'It happens in your house: go there first (go_to therapist_house).'));
         } else if (endedAt && Date.now() - endedAt < 120000) {
-            L.push('The therapy session with ' + pn + ' has just ended.');
+            L.push('The session with ' + pn + ' has just ended.');
         } else if (seated && evHome()) {
-            L.push(pn + ' is sitting in the chair facing yours, in your session room. You may offer a therapy session, or not.');
+            L.push(pn + ' is sitting in the chair facing yours, in your session room. You may offer a session, or not.');
         }
-        L.push('THERAPY GAME: you used to work as a therapist. If ' + pn + ' asks you to play the therapist, it is YOUR choice to accept (start_therapy) or to decline. Never push it on them. Only the session unlocks your therapist memory.');
+        L.push('YOUR WORK: you are a therapist. If ' + pn + ' asks you for a session, it is YOUR choice to accept (start_therapy) or to decline. Never push it on them. The session is face to face: no phone or message is needed.');
         return L.join('\n');
     }
     window.BadTherapistBridges = (window.BadTherapistBridges || []).filter(function (b) { return b && b.id !== 'evelyn-therapy'; });
@@ -2853,8 +3393,8 @@ const EvelynTherapy = (function () {
         actions: ['start_therapy', 'end_therapy'],
         capabilities: function () {
             return [
-                '- start_therapy {} : accept to play the therapist for the user (the "therapist game"), because they asked and you want to. Saying yes with say does NOT start it: only this action does. It happens in your house, in your session room, with them in the chair facing yours; your old therapist memory opens for the session.',
-                '- end_therapy {} : end the therapy session (or withdraw your agreement) if you truly want to.'
+                '- start_therapy {} : accept to give the user a therapy session, because they asked and you want to. It happens in your session room: when you use it, you are both taken there at once (you in your armchair, them in the chair facing yours), so do not walk anywhere. Saying yes with say does NOT start it: only this action does.',
+                '- end_therapy {} : end the session (or withdraw your agreement) if you truly want to.'
             ];
         },
         perceive: perceive,
@@ -2864,9 +3404,11 @@ const EvelynTherapy = (function () {
                 if (isOpenNow) return 'The session is already running.';
                 if (accepted) return 'You already agreed: waiting for the session to begin.';
                 accepted = true; acceptedAt = Date.now();
+                if (evHome() && seated) return 'You agree to the session. It begins now: ' + pn + ' is already sitting in the chair facing yours. Tell them in one short sentence.';
+                if (teleportToSession()) return 'You agree to the session. In a moment you are both in your session room (the lights there are switched on for you): you in your armchair, ' + pn + ' in the chair facing yours, and it begins. Say only a very short sentence: do not promise actions you are not doing (the room is already lit), and do not walk anywhere.';
                 return evHome()
-                    ? 'You agree to play the therapist. The session begins as soon as ' + pn + ' sits in the chair facing yours' + (seated ? ' (they are already sitting there)' : '') + '. Tell them in one short sentence.'
-                    : 'You agree to play the therapist. Go to your house (go_to therapist_house): the session begins when you are home and ' + pn + ' sits in the chair facing yours.';
+                    ? 'You agree to the session. It begins as soon as ' + pn + ' sits in the chair facing yours. Tell them in one short sentence.'
+                    : 'You agree to the session. Go to your house (go_to therapist_house): it begins when you are home and ' + pn + ' sits in the chair facing yours.';
             }
             if (id === 'end_therapy') {
                 if (isOpenNow) { finish('evelyn'); return 'You end the session.'; }
@@ -2882,20 +3424,160 @@ const EvelynTherapy = (function () {
         setSeated: setSeated,
         open: open,
         endSession: function () { return finish('left'); },
-        isOpen: function () { return isOpenNow; },
+        isOpen: function () { return isOpenNow && !paused; },
+        pause: pause,
         isAccepted: function () { return accepted; },
         accept: function () { accepted = true; acceptedAt = Date.now(); return open(); },
         decline: function () { accepted = false; },
-        summaries: summaries,
-        oldMemory: oldMemory,
-        peek: function () {                                                      // F12 : qu'y a-t-il dans son ancienne mémoire de thérapeute ?
-            const d = readDoc(), out = {};
-            Object.keys(d).forEach(function (k) { out[k] = JSON.stringify(d[k]).length + ' caractères'; });
-            console.log('[therapy] clé ' + docKey() + ' :', out, '\n' + oldMemory(1500));
-            return out;
+        seedFromHistory: function () {                                   // F12 : EvelynTherapy.seedFromHistory() -> reconstruit des notes à partir de ce qui reste VRAIMENT dans ta sauvegarde (rien d'inventé)
+            const facts = [
+                'Il s\'appelle Chippy. Je l\'ai rencontré pour la première fois le 2026-11-08.',
+                'Nous avons déjà eu une quarantaine de séances ensemble (47 selon mon compteur).',
+                'Je lui ai proposé la respiration 4-7-8, un journal et un « guide d\'identification des petits efforts » pour reconnaître ses petites réussites. Un jour il m\'a dit qu\'il n\'avait pas envie de parler de respiration.',
+                'Il m\'a dit se sentir « comme un pointeur » : je n\'ai pas encore compris ce que cela représente pour lui, je dois le lui redemander.',
+                'Il a été contrarié parce qu\'il pensait que j\'avais voulu partager ses informations avec Pluie ; je me suis excusée, ce n\'était pas mon intention.',
+                'Il préfère parfois recevoir un message vocal plutôt qu\'un appel, et il m\'a plusieurs fois demandé de l\'appeler.',
+                'Il m\'a reproché de mentir le jour où j\'ai raconté une séance qui n\'existait pas : je ne dois JAMAIS inventer une séance ou un souvenir.',
+                'Il m\'a demandé d\'arrêter quand je parlais trop : je reste brève.',
+                'Avant le 29 novembre, nous nous étions vus pour la dernière fois le 2026-11-23.'
+            ];
+            let added = 0, ep = 0;
+            writeDoc(function (d) {
+                const m = mem(d);
+                facts.forEach(function (t) { if (addNote(m.facts, t, CAP.facts, CAP.factLen)) added++; });
+                if (!m.prevSeen) m.prevSeen = '2026-11-23';
+                if (!m.summary) m.summary = txt('Depuis le ' + (m.firstMet || '2026-11-08') + ', ' + (m.playerName || 'Chippy') + ' vient me voir (' + m.sessions + ' séances d\'après mon compteur). Nous avons travaillé la respiration 4-7-8, un journal et le guide des petits efforts. Il m\'écrit et m\'appelle souvent, il se sent parfois mal et peut être contrarié si je lui parais indiscrète. Mes notes détaillées d\'avant sont perdues : je ne dois pas les inventer, je les reconstruis en l\'écoutant.', CAP.summaryLen);
+                if (Array.isArray(d.pending) && !m.episodes.some(function (e) { return e.kind === 'pending-import'; })) {
+                    const lines = d.pending.filter(function (x) { return x && typeof x.text === 'string' && x.text.trim() && x.text.trim() !== 'Hello again.'; })
+                        .map(function (x) { return { r: x.role === 'user' ? 'u' : 'e', t: txt(x.text, CAP.episodeLen) }; }).slice(-CAP.episodeLines);
+                    if (lines.some(function (l) { return l.r === 'u'; })) {
+                        const at = Date.parse(m.lastSeen || '') || Date.now() - 6 * 86400000;
+                        m.episodes.unshift({ at: at, kind: 'pending-import', lines: lines }); ep = 1;
+                        if (!m.lastSession) m.lastSession = txt('Dernière conversation connue : il m\'a reproché de mentir et m\'a demandé d\'arrêter de trop parler.', CAP.lastLen);
+                    }
+                }
+            });
+            console.log('[therapy] ' + added + ' notes ajoutées, ' + ep + ' conversation(s) récupérée(s). Vérifie avec EvelynTherapy.peek()');
+            return { notes: added, episodes: ep };
+        },
+        scan: function () {                                              // F12 : où est ton ancienne mémoire ? liste toutes les clés du navigateur qui ressemblent à de la mémoire
+            const rows = [];
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (!/evelyn|therap|memory|mind|souvenir/i.test(k)) continue;
+                    const v = localStorage.getItem(k) || '';
+                    let f = '';
+                    try { const o = JSON.parse(v); f = o && typeof o === 'object' ? Object.keys(o).join(', ') : typeof o; } catch (e) { f = '(pas du JSON)'; }
+                    rows.push({ cle: k, octets: v.length, champs: f.slice(0, 160) });
+                }
+            } catch (e) { /* rien */ }
+            console.log('[therapy] clé active : ' + docKey() + ' — origine : ' + location.origin + ' (le stockage est propre à cette adresse exacte)');
+            if (console.table) console.table(rows); else console.log(rows);
+            return rows;
+        },
+        adoptFile: function () {                                         // F12 : EvelynTherapy.adoptFile() -> choisis un export / une sauvegarde JSON du jeu : sa mémoire de thérapeute y est cherchée et fusionnée
+            const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+            inp.onchange = function () {
+                const f = inp.files && inp.files[0]; if (!f) return;
+                const fr = new FileReader();
+                fr.onload = function () {
+                    let o = null; try { o = JSON.parse(String(fr.result)); } catch (e) { console.warn('[therapy] fichier illisible'); return; }
+                    const find = function (x, depth) {
+                        if (!x || typeof x !== 'object' || depth > 4) return null;
+                        if (Array.isArray(x.facts) || typeof x.summary === 'string' || typeof x.lastSession === 'string') return x;
+                        const keys = Object.keys(x);
+                        for (let i = 0; i < keys.length; i++) {
+                            let v = x[keys[i]];
+                            if (typeof v === 'string' && /evelyn|memory/i.test(keys[i]) && v.charAt(0) === '{') { try { v = JSON.parse(v); } catch (e) { v = null; } }
+                            const r = find(v, depth + 1); if (r) return r;
+                        }
+                        return null;
+                    };
+                    const found = find(o, 0);
+                    if (!found) { console.warn('[therapy] aucune mémoire de thérapeute trouvée dans ce fichier'); return; }
+                    api.adopt(found);
+                };
+                fr.readAsText(f);
+            };
+            inp.click();
+        },
+        adopt: function (key) {                                          // F12 : EvelynTherapy.adopt('nom_de_l_ancienne_cle') -> fusionne cette ancienne mémoire dans la mémoire actuelle (rien n'est effacé)
+            let old = null;
+            if (key && typeof key === 'object') old = key;                // un objet déjà lu (fichier de sauvegarde)
+            else { try { old = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { old = null; } }
+            if (!old || typeof old !== 'object' || Array.isArray(old)) { console.warn('[therapy] clé introuvable ou illisible : ' + key); return false; }
+            let added = 0;
+            writeDoc(function (d) {
+                const m = mem(d), o = mem(JSON.parse(JSON.stringify(old)));
+                ['facts', 'secrets', 'thoughts'].forEach(function (k) { o[k].forEach(function (n) { if (!m[k].some(function (x) { return sig(x.text) === sig(n.text); })) { m[k].push(n); added++; } }); });
+                ['will', 'habits'].forEach(function (k) { o[k].forEach(function (t) { if (m[k].indexOf(t) === -1) m[k].push(t); }); });
+                ['self', 'feeling', 'summary', 'lastSession', 'playerName', 'firstMet'].forEach(function (k) { if (!m[k] && o[k]) m[k] = o[k]; });
+                m.sessions = Math.max(m.sessions, o.sessions);
+                o.episodes.forEach(function (e) { if (e && Array.isArray(e.lines) && !m.episodes.some(function (x) { return x.at === e.at; })) m.episodes.push(e); });
+                m.episodes.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+                while (m.episodes.length > CAP.episodes) m.episodes.shift();
+            });
+            console.log('[therapy] ancienne mémoire fusionnée (' + added + ' notes ajoutées). Vérifie avec EvelynTherapy.peek()');
+            return true;
+        },
+        peek: function () {                                              // F12 : ce que contiennent ses notes de thérapeute
+            const m = mem(readDoc());
+            console.log('[therapy] clé ' + docKey() + ' : ' + m.sessions + ' séance(s), prénom « ' + (m.playerName || '?') + ' », ' + m.facts.length + ' notes, ' + m.secrets.length + ' secrets, ' + m.thoughts.length + ' pensées, ' + m.episodes.length + ' conversations.\n' + memBlock(''));
+            return { sessions: m.sessions, playerName: m.playerName, facts: m.facts.length, secrets: m.secrets.length, thoughts: m.thoughts.length, episodes: m.episodes.length };
         }
     };
     window.EvelynTherapy = api;
+    return api;
+})();
+
+const EvelynMindReflect = (function () {
+    const KEY = 'bt_evelyn_mreflect', EVERY = 45 * 60000, MIN_GAP = 8 * 60000;
+    let busy = false;
+    const last = function () { try { return Number(localStorage.getItem(KEY)) || 0; } catch (e) { return 0; } };
+    const PROMPT = [
+        '---',
+        'A QUIET MOMENT. Nobody is talking to you. Read your memory above and decide who you are becoming. Reply ONLY with a valid JSON object, no text around it:',
+        '{"self":"1-2 sentences: how you see yourself now","feeling":"what you feel now","will":["2 to 4 things you really want: the COMPLETE list"],"habits":["0 to 3 real sentences about habits you chose"],"remember":["at most 2 lasting facts worth keeping"],"thought":"one inner sentence"}',
+        'Base everything on what is really written in your memory and on what really happened: never invent an event. Change what changed, do not copy your old text word for word. You are a therapist and your personality deepens with what you live.'
+    ].join('\n');
+    async function run(why, force) {
+        const cfg = THERAPIST_CONFIG || {};
+        if (busy || cfg.cloudEnabled === false) return false;
+        if (!force && Date.now() - last() < MIN_GAP) return false;
+        busy = true;
+        try {
+            const sys = [EVELYN_CORE.world, EVELYN_CORE.persona, Mind.promptBlock('evelyn', { hint: '', withIds: ['player'] }), PROMPT].join('\n\n');
+            const raw = String(await defaultLLM({ id: 'evelyn', system: sys, user: 'A quiet moment alone (' + (why || 'routine') + '). Update who you are.', temperature: 0.5 }) || '');
+            const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+            const o = a >= 0 && b > a ? looseParse(raw.slice(a, b + 1)) : null;
+            if (o && typeof o === 'object') {
+                const m = {};
+                if (typeof o.self === 'string' && o.self.trim()) m.self = o.self;
+                if (typeof o.feeling === 'string' && o.feeling.trim()) m.feeling = o.feeling;
+                if (Array.isArray(o.will) && o.will.length) m.will = o.will;
+                if (Array.isArray(o.habits)) m.habits = o.habits;
+                if (Array.isArray(o.remember)) m.remember = o.remember;
+                if (typeof o.thought === 'string' && o.thought.trim()) m.thought = o.thought;
+                Mind.apply('evelyn', m);
+                try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* tant pis */ }
+                return true;
+            }
+        } catch (e) { console.warn('[mind-reflect] impossible :', e && e.message || e); }
+        finally { busy = false; }
+        return false;
+    }
+    setInterval(function () {                                           // toutes les ~45 min de jeu, s'il s'est passé des choses : elle fait le point sur elle
+        try {
+            if (document.hidden || (window.EvelynTherapy && window.EvelynTherapy.isOpen())) return;
+            const l = last();
+            if (Date.now() - l < EVERY) return;
+            const th = Mind.get('evelyn').thoughts.filter(function (t) { return t && t.at > l; }).length;
+            if (th >= 6) run('routine');
+        } catch (e) { /* rien */ }
+    }, 90000);
+    const api = { run: function (why) { return run(why || 'manual', true); }, last: last };
+    window.EvelynMindReflect = api;      // F12 :  EvelynMindReflect.run()  -> elle fait le point sur elle maintenant
     return api;
 })();
 

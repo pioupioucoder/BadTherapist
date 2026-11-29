@@ -32,19 +32,23 @@ export const PLACES = {
   station: { x: 925, z: 905, r: 75 },
   cityB: { x: 790, z: 1800, r: 150 },
   port: { x: 450, z: 1975, r: 100 },
-  school: { x: -63.82, z: -5250.58, r: 70 },      // lycée Jean Dumont (portail), voir SCHOOL_Y et places/highschool.js
-  schoolground: { x: -63.82, z: -5250.58 - 78, r: 200 }   // plateau plat sous tout le lycée (centre de la pelouse) : pas un vrai lieu
+  school: { x: 400, z: -5250.58, r: 70 },      // lycée Jean Dumont (portail), voir SCHOOL_Y et places/highschool.js
+  schoolground: { x: 400, z: -5250.58 - 78, r: 200 }   // plateau plat sous tout le lycée (centre de la pelouse) : pas un vrai lieu
 };
 
-// Lycée : le portail est à (336.18, -19.52, -5241.78) dans le monde de la chambre ; la rue y est décalée de (400, -18.9, 8.8).
-// Repère de la rue : x = -63.82, z = -5250.58, sol à y = -19.52 - 1.7 + 18.9 = -2.32
+// Lycée : le portail est à (800, -19.52, -5241.78) dans le monde de la chambre ; la rue y est décalée de (400, -18.9, 8.8).
+// Repère de la rue : x = 400, z = -5250.58, sol à y = -19.52 - 1.7 + 18.9 = -2.32
 // (20 fois plus loin que l'immeuble : le lycée est un MONDE À PART, avec son sol, sa flore et son ciel)
 export const SCHOOL_Y = -2.32;
 // La pelouse du lycée (highschool.js : 200 × 330 m, centrée 78 m derrière le portail)
-export const SCHOOL_C = { x: -63.82, z: -5250.58 - 78 };
+export const SCHOOL_C = { x: 400, z: -5250.58 - 78 };
 export const SCHOOL_HALF = { x: 100, z: 165 };
 // Zone occupée par le lycée + 150 m autour : aucun arbre, buisson ni rocher du monde de l'immeuble dedans
 export const SCHOOL_BOX = { x0: SCHOOL_C.x - SCHOOL_HALF.x - 150, x1: SCHOOL_C.x + SCHOOL_HALF.x + 150, z0: SCHOOL_C.z - SCHOOL_HALF.z - 150, z1: SCHOOL_C.z + SCHOOL_HALF.z + 150 };
+// ─── CLAIRE CITY : le monde du lycée commence ici (une pancarte sur la route : « Welcome to Claire City » / « Snowy City » de l'autre côté).
+// Au nord de CLAIRE.zb, sur CLAIRE.blend mètres : le sol devient une plaine verte et plate, plus de montagnes ni de neige, les arbres sont ceux du lycée.
+export const CLAIRE = { zb: -3400, blend: 200, roadX: 560 };
+const claireK = (z) => smooth01(CLAIRE.zb, CLAIRE.zb - CLAIRE.blend, z);      // 0 = monde enneigé · 1 = Claire City
 // distance à la pelouse (0 dedans) : sert à baisser le terrain dessous et à le verdir autour
 function schoolDist(x, z) {
   const dx = Math.max(0, Math.abs(x - SCHOOL_C.x) - SCHOOL_HALF.x), dz = Math.max(0, Math.abs(z - SCHOOL_C.z) - SCHOOL_HALF.z);
@@ -104,21 +108,22 @@ export const ROAD_DEFS = [
   },
   { name: 'portx', kind: 'street', hw: 6, flat: 'port', ctrl: [[370, 1975], [410, 1975], [450, 1975], [490, 1975], [530, 1975]] },
 
-  // Route du lycée : part de l'allée devant l'immeuble, contourne l'immeuble par l'ouest et monte tout droit jusqu'au portail
+  // Route du nord : part de l'allée devant l'immeuble, dérive vers l'est (courbes douces), puis file droit vers Claire City,
+  // où elle PASSE À CÔTÉ du lycée (x = CLAIRE.roadX) et s'arrête dans la plaine.
   {
-    name: 'school', kind: 'road', hw: 4.5, from: { road: 'drive', s: 30 },
-    ctrl: (function () {      // ~5,2 km vers le nord, en courbes douces, puis ligne droite jusqu'au portail
+    name: 'north', kind: 'road', hw: 4.5, from: { road: 'drive', s: 30 },
+    ctrl: (function () {
       const c = [[-38, -2], [-56, -55], [-62, -125], [-61, -200], [-64, -255]];
-      const GZ = -5250.58;
-      for (let z = -400; z > GZ + 120; z -= 150) {
-        const amp = 34 * Math.min(1, (-z - 300) / 700) * Math.min(1, (z - GZ) / 900);
-        c.push([-62 + amp * Math.sin(z / 610) + amp * 0.5 * Math.sin(z / 233 + 1.3), z]);
+      for (let z = -400; z >= -5650; z -= 150) {
+        const e = smooth01(-600, -2900, z);                               // dérive vers l'est, terminée à z = -2900
+        const amp = 30 * Math.min(1, (-z - 300) / 700) * (1 - e);
+        c.push([-62 + (CLAIRE.roadX + 62) * e + amp * Math.sin(z / 610) + amp * 0.5 * Math.sin(z / 233 + 1.3), z]);
       }
-      c.push([-63.82, GZ + 90], [-63.82, GZ + 40], [-63.82, GZ + 4.58]);
       return c;
-    })(),
-    site: 'school'
+    })()
   },
+  // Petite route du lycée : quitte la route du nord au sud du lycée et arrive pile devant le portail
+  { name: 'school', kind: 'road', hw: 4.5, from: { road: 'north', near: [CLAIRE.roadX, -5105] }, ctrl: [[505, -5128], [450, -5163], [408, -5200], [400, -5222], [400, -5246]], site: 'school' },
 
   // Ville B : deux rues
   { name: 'bmain', kind: 'street', hw: 6, flat: 'cityB', ctrl: [[790, 1690], [790, 1750], [790, 1810], [790, 1870], [790, 1920]] },
@@ -155,7 +160,7 @@ export const HOUSE_POS = { x: WORK_SPOT.x, z: WORK_SPOT.z + 10 };   // la maison
 // atteindre la chambre, le couloir et le hall (qui sont à x ≈ 0).
 // Terrain agrandi vers le sud et l'est pour les nouveaux lieux (montagne, gare, ville B, port)
 // x1 = 1060 : l'intérieur de la maison (x > 1100) reste en dehors du terrain.
-export const TER = { x0: -290, x1: 1060, z0: -5700, z1: 2200, step: 6 };   // z0 = -5700 : le lycée est à 5,2 km au nord
+export const TER = { x0: -290, x1: 1060, z0: -6700, z1: 2200, step: 6 };   // z0 = -5700 : le lycée est à 5,2 km au nord
 const Z0_OLD = -280;      // limite nord de l'ancienne forêt (arbres, buissons, rochers du monde de l'immeuble)
 const LAKE = { x: 300, z: 200, r: 55, y: -1.6, bed: -4.5 };   // lac gelé (loin de toutes les routes)
 const FLAT_C = { x: 0, z: -10 };                            // zone plate autour de l'immeuble
@@ -418,7 +423,7 @@ function buildShared() {
       }
       h = X.sculpt(h, x, z);                     // falaises de la route de montagne
       // Sous la pelouse du lycée (à y = SCHOOL_Y - 0.05) : le terrain neigeux descend de 20 cm, sinon il la recouvre
-      { const sd = schoolDist(x, z); if (sd < 26) { const k = 1 - smooth01(0, 26, sd); h = h + (Math.min(h, SCHOOL_Y - 0.2) - h) * k; } }
+      { const sd = schoolDist(x, z), k = Math.max(sd < 26 ? 1 - smooth01(0, 26, sd) : 0, smooth01(0.9, 1, claireK(z))); if (k > 0) h = h + (Math.min(h, SCHOOL_Y - 0.2) - h) * k; }
 
       // Bords de la carte : on redescend vers le sol lointain (invisible dans le brouillard)
       const db = Math.min(x - TER.x0, TER.x1 - x, z - TER.z0, TER.z1 - z);
@@ -462,7 +467,7 @@ function buildShared() {
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 0.9) t = Math.max(t, LAKE.y + 0.02);
     const dk = deckHeight(x, z);
     if (dk !== null) return dk;
-    if (schoolDist(x, z) === 0 && t < SCHOOL_Y - 0.05) t = SCHOOL_Y - 0.05;     // on marche sur la pelouse du lycée
+    if ((schoolDist(x, z) === 0 || claireK(z) > 0.98) && t < SCHOOL_Y - 0.03) t = SCHOOL_Y - 0.03;     // on marche sur l'herbe de Claire City / la pelouse du lycée
     const nr = nearestRoad(x, z, 12);
     if (!nr) return t;
     const surf = nr.p.y - 0.03 + nr.p.yoffR;
@@ -509,7 +514,7 @@ function buildShared() {
     const shade = (1 - 0.58 * steep) * patch;
     colArr[k * 3] = shade; colArr[k * 3 + 1] = shade * 1.01; colArr[k * 3 + 2] = shade * 1.03;
     // Autour du lycée : le sol est de l'herbe (son monde à lui), la neige revient peu à peu en s'éloignant
-    const gk = 1 - smooth01(0, 130, schoolDist(gx, gz));
+    const gk = Math.max(1 - smooth01(0, 130, schoolDist(gx, gz)), claireK(gz));
     if (gk > 0) {
       const gv = 0.8 + 0.4 * fbm2(gx / 25 + 1.7, gz / 25 + 6.4, 2);
       colArr[k * 3] += (0.353 * gv - colArr[k * 3]) * gk;
@@ -542,6 +547,13 @@ function buildShared() {
     g.setAttribute('uv', new THREE.BufferAttribute(t, 2));
     g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
     g.setIndex(new THREE.BufferAttribute(ix, 1));
+    // Claire City : la partie de route au nord de la pancarte est de l'asphalte propre (matériau 1), le reste est enneigé (matériau 0)
+    let m = n - 1;
+    for (let i = 0; i < n - 1; i++) if (S[i].z <= CLAIRE.zb - 20) { m = i; break; }
+    if (m < n - 1) {
+      if (m > 0) g.addGroup(0, m * 6, 0);
+      g.addGroup(m * 6, (n - 1 - m) * 6, 1);
+    }
     return g;
   }
   roads.forEach(r => { r.geo = roadGeometry(r); });
@@ -706,7 +718,7 @@ function buildShared() {
 
   // ---- Flore le long de la route du lycée (5 km vers le nord), plus clairsemée. Le lycée (SCHOOL_BOX) garde sa propre flore, sans celle de l'immeuble.
   scatterPoints(R, {
-    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: TER.z0 + 40, z1: Z0_OLD,
+    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: CLAIRE.zb - CLAIRE.blend, z1: Z0_OLD,
     count: 1300, tries: 40000, spacing: 8,
     scaleMin: 0.85, scaleMax: 1.3,
     height: (x, z) => terrainH(x, z) - 0.15,
@@ -716,11 +728,11 @@ function buildShared() {
       const y = terrainH(x, z);
       if (y > 125 || y < -3) return 0;
       if (distRoad(x, z) < 9 || slopeAt(x, z) > 6) return 0;
-      return 0.8 * forestDensity(x, z);
+      return 0.8 * forestDensity(x, z) * (1 - claireK(z));
     }
   }).forEach(t => trees.push(t));
   scatterPoints(R, {
-    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: TER.z0 + 40, z1: Z0_OLD,
+    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: CLAIRE.zb - CLAIRE.blend, z1: Z0_OLD,
     count: 450, tries: 12000, spacing: 3.2, scaleMin: 0.8, scaleMax: 1.5,
     height: (x, z) => terrainH(x, z) - 0.12,
     pick: () => 'bush',
@@ -728,18 +740,18 @@ function buildShared() {
       if (inSchool(x, z) || slopeAt(x, z) > 6) return 0;
       const y = terrainH(x, z);
       if (y > 110 || y < -3 || distRoad(x, z) < 5) return 0;
-      return 0.12 + 0.88 * smooth01(0.38, 0.6, fbm2(x / 120 + 5.1, z / 120 + 2.3, 3));
+      return (0.12 + 0.88 * smooth01(0.38, 0.6, fbm2(x / 120 + 5.1, z / 120 + 2.3, 3))) * (1 - claireK(z));
     }
   }).forEach(b => bushes.push(b));
   scatterPoints(R, {
-    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: TER.z0 + 40, z1: Z0_OLD,
+    x0: TER.x0 + 40, x1: TER.x1 - 40, z0: CLAIRE.zb - CLAIRE.blend, z1: Z0_OLD,
     count: 140, tries: 8000, spacing: 12, scaleMin: 0.8, scaleMax: 3.4,
     height: (x, z) => terrainH(x, z) - 0.25,
     pick: (x, z, rr) => (rr() < 0.5 ? 'rock1' : 'rock2'),
     density: (x, z) => {
       if (inSchool(x, z) || distRoad(x, z) < 8) return 0;
       const sl = Math.abs(terrainH(x + 3, z) - terrainH(x, z)) + Math.abs(terrainH(x, z + 3) - terrainH(x, z));
-      return 0.05 + 0.9 * smooth01(0.3, 1.4, sl);
+      return (0.05 + 0.9 * smooth01(0.3, 1.4, sl)) * (1 - claireK(z));
     }
   }).forEach(r => { r.sy = r.s * (0.5 + R() * 0.5); rocks.push(r); });
 
@@ -821,7 +833,7 @@ export function makeExtraRoads(H, base) {
   // ---------- 1. Voie ferrée en premier (la gare, la ville B et le pont en dépendent) ----------
   const defs = ROAD_DEFS.slice().sort(function (a, b) { return (a.kind === 'rail' ? 0 : 1) - (b.kind === 'rail' ? 0 : 1); });
 
-  const yoffs = { gas: 0.018, mount: 0.014, townx: 0.016, forest: 0.02, rail: 0.0, port: 0.022, school: 0.07, portx: 0.016, bmain: 0.016, bx: 0.02 };
+  const yoffs = { gas: 0.018, mount: 0.014, townx: 0.016, forest: 0.02, rail: 0.0, port: 0.022, school: 0.07, north: 0.07, portx: 0.016, bmain: 0.016, bx: 0.02 };
 
   defs.forEach(function (d) {
     let ctrl = d.ctrl.slice();
@@ -867,6 +879,10 @@ export function makeExtraRoads(H, base) {
         const dE = y1 - y[n - 1];
         for (let i = 0; i < n; i++) y[i] += dE * Math.exp(-(r.len - S[i].s) / 110);
       }
+      if (d.name === 'north') {        // dans Claire City la route est à plat, à la hauteur de la plaine (le terrain y est aplati pareil)
+        for (let i = 0; i < n; i++) { const k = smooth01(CLAIRE.zb + 500, CLAIRE.zb - CLAIRE.blend, S[i].z); if (k > 0) y[i] += (SCHOOL_Y - y[i]) * k; }      // descente douce dès 500 m avant la pancarte
+      }
+      if (d.name === 'school') { for (let i = 0; i < n; i++) y[i] = SCHOOL_Y; }
       if (d.kind === 'mountain') {
         // grande montée puis descente : la ligne droite finale (dans la ville) reste plate
         const top = 0.52 * (r.len - 300), down = r.len - 300;
@@ -1031,6 +1047,8 @@ export function makeExtraRoads(H, base) {
       if (d < s.r + 80) nat = s.y + (nat - s.y) * smooth01(s.r * 0.85, s.r + 80, d);
     }
     if (z > SEA.z0 - 10) nat += (SEA.floor - nat) * smooth01(SEA.z0 - 10, SEA.z0 + 12, z);
+    const ck = claireK(z);                  // Claire City : plaine plate, sans collines ni montagnes
+    if (ck > 0) nat += (SCHOOL_Y - nat) * ck;
     return nat;
   }
 

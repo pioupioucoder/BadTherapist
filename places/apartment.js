@@ -303,6 +303,23 @@ export function buildWorld(scene, opts) {
             return street.isDriving ? !!street.isDriving() : !!(street.truck && street.truck.isDriving());
         },
 
+        // TÉLÉPORTATION depuis la carte : (x, z) = coordonnées de la CARTE (repère de la rue). Marche pour n'importe quel endroit de la carte,
+        // y compris les futurs lieux : rien à ajouter. Renvoie true si le joueur a été déplacé, sinon une phrase qui dit pourquoi pas.
+        teleportTo(x, z) {
+            if (!isFinite(x) || !isFinite(z)) return 'Invalid place.';
+            if (bedroom.isSleeping()) return 'You cannot do that while sleeping.';
+            if (street.isDriving && street.isDriving()) return 'You cannot do that while driving.';
+            if (street.canTeleport && !street.canTeleport()) return 'You cannot do that inside a vehicle.';
+            if (street.work && street.work.interior && street.work.interior.isInside()) return 'You cannot do that inside the house.';
+            if (elevator.isInsideCab(camera.position.x, camera.position.z)) return 'You cannot do that inside the elevator.';
+            const h = street.walkHeight(x, z);
+            if (!(h > -3)) return 'You cannot go there (water or outside the map).';
+            playerLevel = 0;                                           // on est dans la rue, au rez-de-chaussée
+            camera.position.set(x + STREET_DX, LEVEL_Y[0] + h + 1.7, z + STREET_Z);
+            lastX = null; lastZ = null; smoothY = null; snapY = true;
+            return true;
+        },
+
         // Données de la carte (routes, lac, lieux, camion, position du joueur)
         getMapData() {
             const d = street.getMapData();

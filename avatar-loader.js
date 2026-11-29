@@ -74,6 +74,24 @@ function fixClip(model, clip, label) {
     return bad;
 }
 
+// Marche / course : si le fichier garde un déplacement horizontal du bassin (animation pas vraiment « In Place »), le corps avance puis
+// revient au début à chaque pas, comme s'il revenait de quelques mètres en arrière. On fige x et z de l'os racine (hanches) sur sa première
+// valeur ; la hauteur (y) est gardée : le balancement du pas reste.
+function flattenRoot(model, clip) {
+    let root = null;
+    model.traverse(function (o) { if (!root && o.isBone) root = o; });
+    if (!root) return;
+    const rn = norm(root.name);
+    clip.tracks.forEach(function (t) {
+        const node = THREE.PropertyBinding.parseTrackName(t.name).nodeName;
+        if (norm(node) !== rn || !/\.position$/.test(t.name)) return;
+        const v = t.values;
+        if (v.length < 6) return;
+        const x0 = v[0], z0 = v[2];
+        for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; }
+    });
+}
+
 // Tout avatar chargé pendant le démarrage retient automatiquement l'écran de chargement (loader.js) :
 // un nouvel avatar, quel que soit le fichier qui le charge, est donc prêt avant que le jeu s'affiche.
 let holdSeq = 0;
@@ -172,6 +190,7 @@ async function loadMixamoAvatarNow(opts) {
             const clip = f.animations[0].clone();
             clip.name = names[i];
             fixClip(model, clip, names[i]);
+            if (names[i] === 'walk' || names[i] === 'run') flattenRoot(model, clip);     // plus de retour en arrière à chaque pas
             actions[names[i]] = mixer.clipAction(clip);
         }
     }

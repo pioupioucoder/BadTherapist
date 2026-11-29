@@ -24,6 +24,7 @@ function createTherapistTalk(o) {
   return {
     open: function () { const t = T(); return t ? t.open() : false; },
     endSession: function () { const t = T(); if (t) t.endSession(); },
+    pauseSession: function () { const t = T(); if (t && t.pause) t.pause(); else if (t) t.endSession(); },
     close: function () { const t = T(); if (t) t.endSession(); },
     setSeated: function (v) { const t = T(); if (t) t.setSeated(v); },
     isOpen: function () { const t = T(); return !!(t && t.isOpen()); },
@@ -102,6 +103,9 @@ const AVATAR_YAW = 0;                           // 0 = elle regarde vers la port
 // Livres de l'étagère : json/books/evelyn/book01.json ... book20.json (4 rangées de 5 : rangée du bas = 01-05, tout en haut = 16-20)
 const BOOK_DIR = bookDir('evelyn');
 const BOOK_COUNT = 20;
+// Livres réellement écrits (book01..bookNN). Sert quand assets-manifest.json ne connaît pas encore le dossier : on ne demande QUE ceux-là (plus de 404).
+// Quand tu écris le livre 3, mets 3. (Régénérer assets-manifest.json rend ce réglage inutile.)
+const BOOKS_WRITTEN = 2;
 
 // ── Dimensions (repère « h » de la maison : x = largeur, z = profondeur, +z = façade) ──
 const W = 12, D = 10, WALL_H = 3.1, RISE = 2.6, F = 0.5;
@@ -1686,8 +1690,9 @@ export function buildWork(parent, opts) {
         // ⚠ Si assets-manifest.json ne contient AUCUN livre de ce dossier (manifeste pas régénéré après un déplacement de dossier, ex. json/livredetherapeute
         // -> json/books/evelyn), on l'ignore pour les livres : sinon TOUS les livres étaient pris pour « pas encore écrits » et l'étagère restait vide.
         if (set) { let any = false; set.forEach(function (p) { if (p.indexOf(BOOK_DIR) === 0) any = true; }); if (!any) set = null; }
+        const limit = set ? BOOK_COUNT : Math.min(BOOK_COUNT, BOOKS_WRITTEN);
         const jobs = [];
-        for (let i = 0; i < BOOK_COUNT; i++) {
+        for (let i = 0; i < limit; i++) {
           const name = BOOK_DIR + 'book' + (i < 9 ? '0' : '') + (i + 1) + '.json';
           if (set && !set.has(name)) { jobs.push(Promise.resolve(null)); continue; }          // livre pas encore écrit : on ne le demande pas
           jobs.push(fetch(name).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }));
@@ -2302,6 +2307,7 @@ export function buildWork(parent, opts) {
     // Sa dernière position (même sur le perron) est sauvegardée comme le reste (bt_evelyn_pos).
     const HB = window.BadTherapistHouseBody = window.BadTherapistHouseBody || {};
     HB.departing = false; HB.handoffAt = 0;
+    HB.street = function () { if (!avatar || !avatar.visible) return null; const p = toParent(EV.x, EV.z); return { x: p.x, z: p.z }; };     // sa position dans le repère de la rue (point d'Evelyn sur la carte)
     HB.feet = function (v) { if (!avatar || !avatar.visible) return false; avatar.getWorldPosition(v); return true; };     // pour le bouton « Talk » et la bulle (evelyn-core.js)
     let evPrevHome = null, evDepartAt = 0;
     function evHandoff() { if (evDeparting) { evDeparting = false; HB.departing = false; HB.handoffAt = Date.now(); } }
@@ -2328,6 +2334,16 @@ export function buildWork(parent, opts) {
     }
 
     const evelynApi = {
+      // TÉLÉPORTATION : elle apparaît directement assise dans son fauteuil (début de séance), sans marcher depuis la porte.
+      // À appeler AVANT de mettre son lieu (a.loc) à therapist_house : evFlow ne rejoue alors pas l'arrivée par la porte.
+      teleportToChair: function () {
+        EV.steps.length = 0;
+        evDeparting = false; HB.departing = false;
+        EV.x = EVN.armchair.x; EV.z = EVN.armchair.z; EV.y = F; EV.yaw = AVATAR_YAW; EV.mode = 'sit'; EV.node = 'armchair'; EV.seatId = 'evChair';
+        EV.anim = ''; evAnim('sit');
+        evPrevHome = true;
+        return true;
+      },
       goTo: function (place) { if (!EVN[place]) return false; return evPush(stepGoto(place)); },
       sit: function () {
         return evPush(stepGoto('armchair'), stepFace(AVATAR_YAW), stepPlace('armchair', AVATAR_YAW, 'sit', 'sit'));
@@ -2608,6 +2624,7 @@ export function buildWork(parent, opts) {
       if (d.action === 'sleep') evelynApi.sleep();
       else if (d.action === 'wake') evelynApi.wake();
       else if (d.action === 'sit') evelynApi.sit();
+      else if (d.action === 'stand') { if (EV.mode === 'sit') evelynApi.goTo('s1'); }      // fin de séance : elle se lève
       else if (d.action === 'write') evelynApi.write(d.text);
       else if (d.action === 'erase') evelynApi.erase(d.text);
       else if (d.action === 'light') evelynApi.light(d.room, d.on);
@@ -2658,7 +2675,7 @@ export function buildWork(parent, opts) {
       camera.position.z = origin.z + p.z;
       camera.position.y = (baseEye === null ? origin.y + gy + 1.7 : baseEye) + F;
       if (sp.talk) {
-        talk.endSession();                                                        // ferme la boîte, Evelyn fait son bilan (mémoire de thérapeute)
+        talk.pauseSession();                                                      // pause : si tu te rassois, c'est la MÊME séance ; si tu ne reviens pas (5 min) ou quittes la salle, elle fait son bilan
         talk.setSeated(false);
         if (!silent) talk.farewell();
       }
@@ -3010,6 +3027,14 @@ export function buildWork(parent, opts) {
       bed: bedSleep,
       evelyn: evelynApi,
       resetPosition: function () { resetToEntrance(); },
+      // TÉLÉPORTATION du joueur : directement assis sur la chaise en face d'Evelyn (début de séance). Renvoie false s'il ne peut pas (il dort...).
+      sitAtSession: function () {
+        if (bedSleep && bedSleep.isSleeping()) return false;
+        if (seated) standUp(true);
+        putPlayer(SEAT.x, SEAT.z, Math.atan2(SITS.seat.dir[0], SITS.seat.dir[1]), -0.08);
+        sitDown('seat');
+        return seated;
+      },
       use: function (id) { const it = ITEMS[id]; if (it && itemReach(it)) { it.fn(); return true; } return false; },   // ex. BadTherapistHouse.use('door:front') (tu dois être à côté)
       items: function () { return Object.keys(ITEMS); },
       isInside: function () { return insideNow; },

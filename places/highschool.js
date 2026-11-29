@@ -24,7 +24,7 @@ import { createBrendard } from '../npcs/brendard.js';
 // Le lycée s'étend derrière le portail vers Z négatif (cour, bâtiment, cour arrière : ~170 m de long).
 // Y = hauteur de ta caméra (le sol est 1.7 plus bas).
 export const HIGHSCHOOL = {
-  gate: { x: 336.18, y: -19.52, z: -5241.78 },      // 20 fois plus loin que l'immeuble (monde à part)
+  gate: { x: 800, y: -19.52, z: -5241.78 },      // 20 fois plus loin que l'immeuble (monde à part)
   eyeHeight: 1.7
 };
 
@@ -32,7 +32,7 @@ export const HIGHSCHOOL = {
 const DAY_NEAR = 200;       // à moins de 200 m du centre du lycée : plein « jour du lycée » (son propre ciel)
 const DAY_FAR = 400;        // à plus de 400 m : ciel d'Illusion (fondu entre les deux)
 const DAY_LIGHT = 0.6;      // force de la lumière du jour (le jeu sort en sRGB : on baisse un peu). Monte si trop sombre.
-const DAY_FOG_DENSITY = 0.0016;
+const DAY_FOG_DENSITY = 0.0028;
 const ACTIVE_DIST = 450;    // au-delà : le lycée n'est ni dessiné ni simulé
 const CENTER = { x: 0, z: -60 };   // centre du lycée (repère local)
 
@@ -62,6 +62,13 @@ function rootScene(){ let s = parentScene; while(s.parent) s = s.parent; return 
 root.position.copy(ORIGIN).sub(PARENT_OFF);
 root.visible = STANDALONE;
 parentScene.add(root);
+// Tout ce qui doit rester visible dans CLAIRE CITY (la plaine verte qui précède le lycée) : lumières, ciel, nuages, arbres.
+// (le groupe « root » du lycée, lui, n'est dessiné qu'à moins de ACTIVE_DIST mètres)
+const floraRoot = new THREE.Group();
+floraRoot.name = 'claire-city';
+floraRoot.position.copy(root.position);
+floraRoot.visible = STANDALONE;
+parentScene.add(floraRoot);
 const scene = root;   // tout le code du lycée fait scene.add(...) : il tombe dans le groupe
 
 // « caméra » du lycée = le joueur dans le repère du lycée (mise à jour au début de chaque image)
@@ -92,13 +99,20 @@ function _CT(c){ const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEn
 // ── lumière du jour (nulle tant qu'on est loin) ──
 const sun = new THREE.DirectionalLight(0xfff0c0, 0);
 sun.position.set(15, 30, 20);
-root.add(sun); root.add(sun.target);
-const ambLight = new THREE.AmbientLight(0xc0ccd8, 0); root.add(ambLight);
-const hemiLight = new THREE.HemisphereLight(0xd0e4ff, 0x908060, 0); root.add(hemiLight);
+floraRoot.add(sun); floraRoot.add(sun.target);
+const ambLight = new THREE.AmbientLight(0xc0ccd8, 0); floraRoot.add(ambLight);
+const hemiLight = new THREE.HemisphereLight(0xd0e4ff, 0x908060, 0); floraRoot.add(hemiLight);
 
 // pas de neige sur le terrain du lycée (zone en coordonnées du monde)
 try {
   if(ctx.snow && ctx.snow.excludeBox) ctx.snow.excludeBox(ORIGIN.x - 330, ORIGIN.y - 40, ORIGIN.z - 420, ORIGIN.x + 330, ORIGIN.y + 120, ORIGIN.z + 260);
+} catch(e) {}
+
+// ─── CLAIRE CITY : même repère que monde.js (CLAIRE) ───
+const CLAIRE_ZB = -3400, CLAIRE_BLEND = 200;                       // z (repère de la rue) de la pancarte, et largeur du fondu neige -> plaine verte
+const claireK = (z) => _smooth((CLAIRE_ZB - z) / CLAIRE_BLEND);    // 0 = monde enneigé · 1 = Claire City
+try {      // pas de neige dans Claire City (zone en coordonnées du monde)
+  if(ctx.snow && ctx.snow.excludeBox && !STANDALONE) ctx.snow.excludeBox(PARENT_OFF.x - 400, -300, -9000, PARENT_OFF.x + 1500, 400, PARENT_OFF.z + CLAIRE_ZB - 60);
 } catch(e) {}
 
 // ── fondu nuit -> jour ──
@@ -115,7 +129,8 @@ function restoreDay(){
 }
 
 function applyDay(dist){
-  const f = STANDALONE ? 1 : 1 - _smooth((dist - DAY_NEAR) / (DAY_FAR - DAY_NEAR));
+  const zStreet = REALCAM.position.z - PARENT_OFF.z;                  // où je suis sur la route (repère de la rue)
+  const f = STANDALONE ? 1 : Math.max(1 - _smooth((dist - DAY_NEAR) / (DAY_FAR - DAY_NEAR)), claireK(zStreet));   // près du lycée OU dans Claire City
   const on = f > 0.004;
   skySphere.visible = on;
   skyMat.opacity = f;
@@ -139,6 +154,7 @@ function applyDay(dist){
   } else if(_dayOn){
     restoreDay();
   }
+  return on;
 }
 
 // ═══════════════════════ LE LYCÉE (code d'origine) ═══════════════════════
@@ -414,6 +430,23 @@ for(let i=0; i<12; i++){
 }
 
 // ─── Génération des chunks ──────────────────────────────────────
+// Routes de Claire City dans le repère du lycée (mêmes tracés que monde.js) : ni arbre ni buisson dessus
+const _S2L = (x, z) => [x + PARENT_OFF.x - ORIGIN.x, z + PARENT_OFF.z - ORIGIN.z];
+const _ROADS_L = STANDALONE ? [] : [
+  [[560, -2900], [560, -5650]],                                                                   // route du nord (droite dans Claire City)
+  [[560, -5105], [505, -5128], [450, -5163], [408, -5200], [400, -5222], [400, -5246]]            // petite route jusqu'au portail
+].map(r => r.map(p => _S2L(p[0], p[1])));
+function _onRoad(lx, lz, w){
+  for(const r of _ROADS_L){
+    for(let i = 0; i < r.length - 1; i++){
+      const ax = r[i][0], az = r[i][1], bx = r[i+1][0], bz = r[i+1][1];
+      const dx = bx - ax, dz = bz - az, L2 = dx*dx + dz*dz || 1;
+      const t = Math.max(0, Math.min(1, ((lx-ax)*dx + (lz-az)*dz) / L2));
+      if(Math.hypot(lx - (ax + t*dx), lz - (az + t*dz)) < w) return true;
+    }
+  }
+  return false;
+}
 function generateChunk(cx, cz) {
   const key = `${cx},${cz}`;
   if(activeChunks.has(key)) return;
@@ -426,7 +459,7 @@ function generateChunk(cx, cz) {
   const inSchool = worldX > -80 && worldX < 80 && worldZ > -200 && worldZ < 50;
   if(inSchool && cx >= -1 && cx <= 1 && cz >= -3 && cz <= 1) {
     activeChunks.set(key, group); // chunk vide pour la zone lycée
-    scene.add(group);
+    floraRoot.add(group);
     return;
   }
 
@@ -447,7 +480,7 @@ function generateChunk(cx, cz) {
   for(let t=0; t<numTrees; t++){
     const lx = worldX + (seededRand(cx*17+t, cz, 2)-0.5)*CHUNK_SIZE*0.9;
     const lz = worldZ + (seededRand(cx, cz*13+t, 3)-0.5)*CHUNK_SIZE*0.9;
-
+    if(_onRoad(lx, lz, 11)) continue;
 
     const isSakura = seededRand(cx+t*7, cz+t*3, 5) < 0.3;
     const h = 5 + seededRand(cx*t, cz, 6)*6;
@@ -464,6 +497,7 @@ function generateChunk(cx, cz) {
   for(let b=0; b<numBush; b++){
     const lx = worldX + (seededRand(cx+b*11, cz, 11)-0.5)*CHUNK_SIZE*0.85;
     const lz = worldZ + (seededRand(cx, cz+b*7, 12)-0.5)*CHUNK_SIZE*0.85;
+    if(_onRoad(lx, lz, 8)) continue;
     const sz = 0.8+rng(b+15)*1.2;
     const bush2 = new THREE.Mesh(new THREE.SphereGeometry(1,6,4), mBush2);
     bush2.scale.set(sz, sz*0.6, sz); bush2.position.set(lx, sz*0.3, lz); group.add(bush2);
@@ -473,23 +507,13 @@ function generateChunk(cx, cz) {
   if(rng(20) < 0.25) {
     const lx = worldX + (rng(21)-0.5)*CHUNK_SIZE*0.7;
     const lz = worldZ + (rng(22)-0.5)*CHUNK_SIZE*0.7;
-    if(rng(23) < 0.5) makeRabbit(group, lx, lz);
+    if(_onRoad(lx, lz, 8)) { /* pas d'animal sur la route */ } else if(rng(23) < 0.5) makeRabbit(group, lx, lz);
     else makeCat(group, lx, lz);
   }
 
-  // Collines douces (quelques chunks éloignés)
-  if(Math.abs(cx) > 2 || Math.abs(cz) < -3){
-    const hillH = rng(30)*4;
-    if(hillH > 1.5){
-      const hillMat = new THREE.MeshLambertMaterial({color:0x4a7a28});
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(CHUNK_SIZE*0.35,10,7,0,Math.PI*2,0,Math.PI/2), hillMat);
-      hill.scale.set(1.8, hillH/(CHUNK_SIZE*0.35), 1.4);
-      hill.position.set(worldX, -1, worldZ);
-      group.add(hill);
-    }
-  }
+  // (les collines ont été retirées : Claire City est une plaine)
 
-  scene.add(group);
+  floraRoot.add(group);
   activeChunks.set(key, group);
 }
 
@@ -499,7 +523,7 @@ function disposeChunk(key) {
   group.traverse(obj=>{
     if(obj.geometry) obj.geometry.dispose();
   });
-  scene.remove(group);
+  floraRoot.remove(group);
   activeChunks.delete(key);
 }
 
@@ -516,6 +540,34 @@ function updateChunks(playerX, playerZ) {
     }
   }
 }
+
+// ─── Les arbres de Claire City : une bande de chunks autour du joueur, créés au fur et à mesure (au plus 4 par image) ───
+const _FIXED = (cx, cz) => cx >= -2 && cx <= 2 && cz >= -5 && cz <= 2;      // le décor fixe autour du lycée n'est jamais retiré
+function floraUpdate(){
+  const px = camera.position.x, pz = camera.position.z;
+  const pcx = Math.round(px / CHUNK_SIZE), pcz = Math.round(pz / CHUNK_SIZE);
+  if(pcx !== lastChunkX || pcz !== lastChunkZ || _floraQueue.length){
+    if(pcx !== lastChunkX || pcz !== lastChunkZ){
+      lastChunkX = pcx; lastChunkZ = pcz;
+      _floraQueue.length = 0;
+      for(let dx = -CHUNK_RADIUS; dx <= CHUNK_RADIUS; dx++) for(let dz = -CHUNK_RADIUS; dz <= CHUNK_RADIUS; dz++){
+        const cx = pcx + dx, cz = pcz + dz;
+        if(activeChunks.has(`${cx},${cz}`)) continue;
+        if(!STANDALONE && claireK(cz * CHUNK_SIZE + ORIGIN.z - PARENT_OFF.z) < 0.98) continue;     // seulement dans la plaine verte, pas dans la neige
+        _floraQueue.push([cx, cz, dx*dx + dz*dz]);
+      }
+      _floraQueue.sort((a, b) => a[2] - b[2]);
+      const far = [];                                                      // on retire ce qui est loin derrière
+      activeChunks.forEach((g, key) => {
+        const p = key.split(','), cx = +p[0], cz = +p[1];
+        if(!_FIXED(cx, cz) && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > CHUNK_RADIUS + 1) far.push(key);
+      });
+      far.forEach(disposeChunk);
+    }
+    for(let i = 0; i < 4 && _floraQueue.length; i++){ const q = _floraQueue.shift(); generateChunk(q[0], q[1]); }
+  }
+}
+const _floraQueue = [];
 
 // Génération initiale autour du lycée
 let lastChunkX = Infinity, lastChunkZ = Infinity;
@@ -1421,7 +1473,7 @@ const skyTex=_CT(skyCanvas);
 const skyMat=new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false,fog:false});
 const skySphere=new THREE.Mesh(new THREE.SphereGeometry(1700,24,16),skyMat);
 skySphere.renderOrder=-99; skySphere.frustumCulled=false; skySphere.visible=false;
-scene.add(skySphere);
+floraRoot.add(skySphere);
 
 // Nuages blancs bien définis, bouffants : ils DÉRIVENT dans le ciel (et foncent la nuit)
 const mCloud=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.95});
@@ -1434,7 +1486,7 @@ function cloud(x,y,z,scale=1){
     const c=new THREE.Mesh(new THREE.SphereGeometry(1,7,5),shade==='s'?mCloudSh:mCloud);
     c.scale.set(w*scale,h*scale,d*scale); c.position.set(dx*scale,dy*scale,dz*scale); g.add(c);
   });
-  g.position.set(x,y,z); scene.add(g);
+  g.position.set(x,y,z); floraRoot.add(g);
   clouds.push({g, vx:0.5+Math.random()*0.9});     // vitesse de dérive (m/s)
 }
 cloud(-40,30,-65,1.5); cloud(25,35,-72,1.3); cloud(55,28,-58,1.2);
@@ -1479,7 +1531,7 @@ function _skyStep(dt){
   mCloud.color.setRGB(_lerp(0.22,1,k),_lerp(0.25,1,k),_lerp(0.38,1,k)); mCloudSh.color.setRGB(_lerp(0.16,0.88,k),_lerp(0.18,0.91,k),_lerp(0.30,0.94,k));
 }
 // astres (suivent le joueur comme le ciel)
-const skyDecor = new THREE.Group(); skyDecor.frustumCulled=false; scene.add(skyDecor);
+const skyDecor = new THREE.Group(); skyDecor.frustumCulled=false; floraRoot.add(skyDecor);
 const _bm = (color)=>new THREE.MeshBasicMaterial({color, transparent:true, opacity:0, depthWrite:false, fog:false});
 const sunMat=_bm(0xfff3b0), sunHaloMat=_bm(0xffe090), moonMat=_bm(0xfffde8);
 const sunMesh=new THREE.Mesh(new THREE.SphereGeometry(40,16,12),sunMat), sunHalo=new THREE.Mesh(new THREE.SphereGeometry(95,16,12),sunHaloMat);
@@ -5723,11 +5775,13 @@ function update(dt, time){
   const dist = Math.hypot(camera.position.x - CENTER.x, camera.position.z - CENTER.z);
 
   _skyStep(Math.min(dt || 0, 0.25));      // le ciel du lycée tourne même quand tu es loin
-  applyDay(dist);
+  const skyOn = applyDay(dist);
 
-  // loin du lycée : on ne dessine ni ne simule rien
+  // loin du lycée : on ne dessine ni ne simule rien (sauf le ciel et les arbres de Claire City)
   const near = STANDALONE || dist < ACTIVE_DIST;
   if(near !== root.visible) root.visible = near;
+  if(STANDALONE || near || skyOn){ if(!floraRoot.visible) floraRoot.visible = true; floraUpdate(); }
+  else if(floraRoot.visible) floraRoot.visible = false;
   _active = near;
   if(!near){
     if(_actKey){ _action.hide(); _actKey=''; }

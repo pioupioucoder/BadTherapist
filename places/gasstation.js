@@ -3,6 +3,7 @@ import { PLACES } from './monde.js'
 import { mats, box, glow, lampPost, signMaterial } from './outils.js';
 import lou from '../npcs/lou.js';
 import { makeSleepable } from '../objects/sleepable.js';
+import { CAN_LITERS } from '../objects/vehicle.js';
 
 // ==========================================
 // BAD THERAPIST — STATION-SERVICE (places/gasstation.js)  v2
@@ -21,8 +22,9 @@ import { makeSleepable } from '../objects/sleepable.js';
 export const GAS_CONFIG = {
     fuelPerLiter: 1,            // 1 pièce le litre (l'argent du jeu est entier : une livraison rapporte 3 à 10)
     creditLimit: 30,            // Lou laisse le joueur descendre jusqu'à -30 (dette) ; au-delà : « no more credit »
-    jerryLiters: 10,            // un bidon plein = 10 L (la même valeur est dans engine/items.js : CAN_LITERS)
-    jerryPrice: 12,             // bidon + 10 L ; le remplir quand on a un bidon vide coûte jerryLiters × fuelPerLiter = 10
+    jerryLiters: CAN_LITERS,    // un bidon = 20 L (valeur de objects/vehicle.js : CAN_LITERS)
+    jerryPrice: 22,             // bidon + 20 L (le litre à la pompe coûte 1 : le bidon coûte un peu plus, c'est la commodité)
+    ownBody: true,              // Lou est dessiné par ce fichier (corps détaillé animé) ; false = corps générique (avatar-body.js)
     bedQuality: 0.9,            // qualité du sommeil dans le lit de Lou (1 = lit normal)
     tankStock: 4000,            // litres en cuve
     flowLitersPerSec: 3,        // vitesse de la pompe
@@ -57,7 +59,7 @@ function fmt(n) { return String(Math.ceil(n - 1e-9)); }          // l'argent du 
 // Catalogue lisible par society.js : window.BadTherapistGas.catalog
 export const GAS_CATALOG = [];
 RAYON_ORDER.forEach(function (k) { RAYONS[k].items.forEach(function (it) { GAS_CATALOG.push({ id: slug(it[0]), name: it[0], price: it[1], rayon: k }); }); });
-// le bidon plein est un OBJET d'inventaire (engine/items.js : « jerrycan »)
+// le bidon plein est un OBJET d'inventaire (world_base.html : « jerrycan »)
 GAS_CATALOG.push({ id: 'jerrycan', name: 'jerrycan ' + GAS_CONFIG.jerryLiters + ' L, filled', price: GAS_CONFIG.jerryPrice, rayon: 'cans', liters: GAS_CONFIG.jerryLiters, item: 'jerrycan' });
 
 // Les phrases de Lou sont dans npcs/lou.js (lou.service) ; ces valeurs ne servent que si une liste manque.
@@ -79,6 +81,45 @@ const CSS = '.bt-gas-btn{position:fixed;left:50%;transform:translateX(-50%);bott
     '.bt-gas-r{margin:10px 0 3px;font-size:12px;letter-spacing:.08em;opacity:.7}.bt-gas-row{display:flex;align-items:center;gap:6px;padding:2px 0}.bt-gas-row span{flex:1}.bt-gas-row b{width:56px;text-align:right;font-weight:600}.bt-gas-row i{width:22px;text-align:center;font-style:normal}' +
     '.bt-gas-t{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:10px;flex-wrap:wrap}.bt-gas-t span{flex:1;font-weight:700}.bt-gas-t input{width:90px;padding:7px;border-radius:8px;border:1px solid #3f6d62;background:#0d1a1e;color:#d8efe6}' +
     '.bt-gas-cap{position:fixed;left:50%;transform:translateX(-50%);bottom:34vh;z-index:60;max-width:min(88vw,460px);padding:8px 14px;background:rgba(10,18,22,.88);border:1px solid #3a5a52;border-radius:10px;color:#e8f6ef;font:14px system-ui,sans-serif;display:none}';
+
+// ---------- images des produits (SVG) : on voit le produit, on choisit le nombre ----------
+const PAL = ['#c9402f', '#d9a02f', '#3a7fd0', '#4a9a58', '#8a4ac9', '#e8742a', '#2fa0a8', '#c9a27a'];
+function hashN(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function iconSvg(it) {
+    const n = it.name.toLowerCase(), C = PAL[hashN(n) % PAL.length], D = '#2a2d31', M = '#cfd4d8', W = '#f3efe6';
+    let g;
+    if (it.item === 'jerrycan') { const d = (typeof window !== 'undefined' && window.BadTherapist && window.BadTherapist.items && window.BadTherapist.items.defs.jerrycan); return d && d.icon ? d.icon : '<svg viewBox="0 0 56 56"></svg>'; }
+    else if (/cup/.test(n)) g = '<path d="M14 18h24l-3 26H17z" fill="' + W + '" stroke="' + D + '" stroke-width="2"/><rect x="14" y="14" width="24" height="5" rx="2" fill="' + C + '"/><path d="M38 24c8 0 8 12 0 12" fill="none" stroke="' + D + '" stroke-width="2.5"/><path d="M22 10c-3 3 3 4 0 7M30 10c-3 3 3 4 0 7" stroke="#bbb" stroke-width="1.6" fill="none" opacity=".8"/>';
+    else if (/coffee|tea/.test(n)) g = '<path d="M14 22h26l-3 22H17z" fill="' + W + '" stroke="' + D + '" stroke-width="2"/><rect x="14" y="18" width="26" height="5" rx="2" fill="' + C + '"/><path d="M40 27c8 0 8 12 0 12" fill="none" stroke="' + D + '" stroke-width="2.5"/>';
+    else if (/soup|bean|tuna/.test(n)) g = '<rect x="14" y="14" width="28" height="32" rx="3" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><ellipse cx="28" cy="14" rx="14" ry="4" fill="' + M + '" stroke="' + D + '" stroke-width="2"/><rect x="14" y="24" width="28" height="13" fill="' + W + '"/><circle cx="28" cy="30.5" r="4.5" fill="' + C + '"/>';
+    else if (/pasta|rice/.test(n)) g = '<rect x="16" y="10" width="24" height="36" rx="2" fill="' + W + '" stroke="' + D + '" stroke-width="2"/><rect x="16" y="22" width="24" height="12" fill="' + C + '"/><path d="M20 38h16M20 42h10" stroke="' + D + '" stroke-width="2"/>';
+    else if (/bread/.test(n)) g = '<path d="M10 36c0-12 10-18 18-18s18 6 18 18v6H10z" fill="#d79a52" stroke="#7a4a1e" stroke-width="2"/><path d="M20 26l3 6M29 24l3 7M37 27l2 6" stroke="#f2cf8c" stroke-width="2.4" stroke-linecap="round"/>';
+    else if (/chip|peanut|biscuit/.test(n)) g = '<path d="M14 10l4 3 4-3 4 3 4-3 4 3 4-3v34l-4 3-4-3-4 3-4-3-4 3-4-3-4 3z" fill="' + C + '" stroke="' + D + '" stroke-width="2" stroke-linejoin="round"/><circle cx="28" cy="28" r="8" fill="' + W + '" opacity=".9"/><path d="M24 28h8M28 24v8" stroke="' + C + '" stroke-width="2.4"/>';
+    else if (/chocolate/.test(n)) g = '<rect x="12" y="16" width="32" height="26" rx="3" fill="#6b3a1e" stroke="' + D + '" stroke-width="2"/><path d="M12 29h32M22 16v26M33 16v26" stroke="#4a2410" stroke-width="2"/><rect x="12" y="12" width="32" height="8" rx="2" fill="' + C + '"/>';
+    else if (/water|juice/.test(n)) g = '<path d="M24 8h8v6l5 6v26a3 3 0 0 1-3 3H22a3 3 0 0 1-3-3V20l5-6z" fill="#bfe3f2" stroke="' + D + '" stroke-width="2" stroke-linejoin="round"/><rect x="23" y="5" width="10" height="5" rx="1.5" fill="' + C + '"/><rect x="19" y="26" width="18" height="12" fill="' + C + '" opacity=".85"/><path d="M22 22v20" stroke="#fff" stroke-opacity=".5" stroke-width="2.4"/>';
+    else if (/soda|energy/.test(n)) g = '<rect x="18" y="10" width="20" height="36" rx="4" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><ellipse cx="28" cy="10" rx="10" ry="2.6" fill="' + M + '" stroke="' + D + '" stroke-width="2"/><path d="M18 24h20M18 33h20" stroke="' + W + '" stroke-width="3" opacity=".85"/>';
+    else if (/oil|fluid|antifreeze/.test(n)) g = '<path d="M16 18h20l4 4v22a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V22z" fill="' + C + '" stroke="' + D + '" stroke-width="2" stroke-linejoin="round"/><rect x="30" y="10" width="7" height="9" rx="1.5" fill="' + D + '"/><rect x="16" y="26" width="20" height="12" rx="2" fill="' + W + '"/><circle cx="26" cy="32" r="3.2" fill="' + C + '"/>';
+    else if (/scraper/.test(n)) g = '<path d="M14 40l26-26 4 4-26 26z" fill="#3a7fd0" stroke="' + D + '" stroke-width="2"/><path d="M10 44l8-8 4 4-8 8z" fill="' + M + '" stroke="' + D + '" stroke-width="2"/>';
+    else if (/wiper/.test(n)) g = '<path d="M8 40c10-12 30-12 40 0" fill="none" stroke="' + D + '" stroke-width="4" stroke-linecap="round"/><path d="M8 46c10-12 30-12 40 0" fill="none" stroke="' + M + '" stroke-width="3" stroke-linecap="round"/>';
+    else if (/chain/.test(n)) g = '<g fill="none" stroke="' + M + '" stroke-width="4"><ellipse cx="18" cy="22" rx="8" ry="5"/><ellipse cx="30" cy="30" rx="8" ry="5"/><ellipse cx="42" cy="38" rx="8" ry="5"/></g><g fill="none" stroke="' + D + '" stroke-width="1.2"><ellipse cx="18" cy="22" rx="8" ry="5"/><ellipse cx="30" cy="30" rx="8" ry="5"/><ellipse cx="42" cy="38" rx="8" ry="5"/></g>';
+    else if (/batter/.test(n)) g = '<rect x="12" y="16" width="14" height="28" rx="3" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><rect x="30" y="16" width="14" height="28" rx="3" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><rect x="16" y="12" width="6" height="5" fill="' + M + '"/><rect x="34" y="12" width="6" height="5" fill="' + M + '"/><rect x="12" y="26" width="14" height="6" fill="' + D + '"/><rect x="30" y="26" width="14" height="6" fill="' + D + '"/>';
+    else if (/flashlight/.test(n)) g = '<rect x="12" y="24" width="26" height="9" rx="3" fill="' + D + '" stroke="#000" stroke-width="1.5"/><path d="M38 21h8v15h-8z" fill="' + M + '" stroke="' + D + '" stroke-width="2"/><path d="M46 28l8-6M46 28h9M46 28l8 6" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/><rect x="18" y="26" width="6" height="5" fill="' + C + '"/>';
+    else if (/match/.test(n)) g = '<rect x="12" y="22" width="32" height="20" rx="2" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><rect x="12" y="22" width="32" height="7" fill="' + W + '"/><path d="M20 14l8 8M30 12l6 10" stroke="#c9a27a" stroke-width="2.4"/><circle cx="19" cy="13" r="2.4" fill="#d9382f"/><circle cx="29.6" cy="11" r="2.4" fill="#d9382f"/>';
+    else if (/lighter/.test(n)) g = '<rect x="20" y="20" width="16" height="26" rx="3" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><rect x="20" y="14" width="16" height="8" rx="2" fill="' + M + '" stroke="' + D + '" stroke-width="2"/><path d="M28 6c-4 4 4 5 0 9" fill="#ffb02e" stroke="#ff7a1f" stroke-width="2"/>';
+    else if (/candle/.test(n)) g = '<rect x="22" y="22" width="12" height="24" rx="2" fill="' + W + '" stroke="' + D + '" stroke-width="2"/><path d="M28 10c-4 5 4 6 0 11" fill="#ffd34a" stroke="#ff9a1f" stroke-width="2"/><rect x="18" y="44" width="20" height="4" rx="2" fill="' + M + '"/>';
+    else if (/aid|kit/.test(n)) g = '<rect x="10" y="16" width="36" height="28" rx="4" fill="' + W + '" stroke="' + D + '" stroke-width="2"/><rect x="21" y="12" width="14" height="6" rx="2" fill="' + D + '"/><path d="M28 23v14M21 30h14" stroke="#d9382f" stroke-width="5"/>';
+    else if (/blanket/.test(n)) g = '<rect x="10" y="20" width="36" height="22" rx="3" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><path d="M10 28h36M10 35h36" stroke="' + W + '" stroke-width="2.4" opacity=".7"/><path d="M14 42v5M22 42v5M30 42v5M38 42v5" stroke="' + C + '" stroke-width="2"/>';
+    else g = '<rect x="14" y="14" width="28" height="28" rx="4" fill="' + C + '" stroke="' + D + '" stroke-width="2"/><rect x="14" y="14" width="28" height="9" fill="' + W + '" opacity=".85"/>';
+    return '<svg viewBox="0 0 56 56">' + g + '</svg>';
+}
+const CSS3 = '.bt-gas-panel{width:min(94vw,600px)!important;max-height:82vh!important;overflow-y:auto!important}' +
+    '.bt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:6px 0 10px}' +
+    '.bt-card{background:rgba(255,255,255,.04);border:1px solid #2f4a43;border-radius:12px;padding:6px;text-align:center}.bt-card.on{border-color:#e8d27a;background:rgba(232,210,122,.09)}' +
+    '.bt-pic{position:relative;cursor:pointer;height:64px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(0,0,0,.25)}.bt-pic svg{width:54px;height:54px}' +
+    '.bt-pic em{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#e8d27a;color:#10200f;font:700 12px system-ui;font-style:normal}' +
+    '.bt-pic b{position:absolute;left:4px;bottom:2px;font:700 12px system-ui;color:#ffe9a0;text-shadow:0 1px 2px #000}' +
+    '.bt-nm{font:600 11px/1.2 system-ui;min-height:26px;margin:4px 0 2px;color:#d8efe6}.bt-qty{display:flex;align-items:center;justify-content:center;gap:6px}.bt-qty i{min-width:18px;font-style:normal;font:700 14px system-ui}' +
+    '.bt-qty button{width:30px;height:28px;padding:0;text-align:center}.bt-gas-t{position:sticky;bottom:-1px;background:rgba(12,22,26,.96);padding:8px 0 2px;margin-top:4px}';
 
 const CSS2 = '.bt-gas-say{font-style:italic;line-height:1.35;margin-bottom:2px}.bt-gas-ch{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:6px}.bt-gas-ch button{text-align:left}' +
     '.bt-gas-panel button:disabled{opacity:.35;cursor:default}.bt-gas-yn{display:flex;gap:8px;margin-top:10px}.bt-gas-yn button{flex:1;text-align:center;padding:10px}';
@@ -195,12 +236,15 @@ export function buildGasStation(scene, env) {
     // toute lumière (phare, lampadaire, gyrophare, soleil) dont la source est HORS du magasin quand le point éclairé est DANS le magasin.
     // Les lampes du plafond (dans le magasin) éclairent normalement ; la façade, vue de dehors, reste éclairée par les lampes de dehors.
     // Si l'intérieur te paraît trop sombre : BadTherapistGas.shopMask(false) rend l'ancien comportement (et dis-moi, j'ajoute une lampe).
-    const MASK = { viewToShop: { value: new THREE.Matrix4() }, min: { value: new THREE.Vector3(-5.9, -0.15, -6.85) }, max: { value: new THREE.Vector3(5.9, WH + 0.05, 6.85) }, on: { value: 1 } };
+    const MASK = { fill: { value: new THREE.Vector3(0.6, 0.55, 0.47) }, viewToShop: { value: new THREE.Matrix4() }, min: { value: new THREE.Vector3(-5.9, -0.15, -6.85) }, max: { value: new THREE.Vector3(5.9, WH + 0.05, 6.85) }, on: { value: 1 } };
     const LIGHT_CHUNK = (function () {
         const cut = function (call, pos) {
             return call + (pos ? ' if ( btIn ) { vec3 btL = ( uViewToShop * vec4( ' + pos + ', 1.0 ) ).xyz; if ( any( lessThan( btL, uShopMin ) ) || any( greaterThan( btL, uShopMax ) ) ) directLight.color = vec3( 0.0 ); }' : ' if ( btIn ) directLight.color = vec3( 0.0 );');
         };
         let c = THREE.ShaderChunk.lights_fragment_begin;
+        // éclairage de FOND uniforme à l'intérieur (au lieu du ciel de nuit de dehors) : le magasin est éclairé partout pareil, sans taches ni zones noires
+        c = c.replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ); if ( btIn ) irradiance = uShopFill * 3.14159265;');
+        c = c.replace('irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );', 'if ( ! btIn ) irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );');
         c = c.replace('getPointDirectLightIrradiance( pointLight, geometry, directLight );', cut('getPointDirectLightIrradiance( pointLight, geometry, directLight );', 'pointLight.position'));
         c = c.replace('getSpotDirectLightIrradiance( spotLight, geometry, directLight );', cut('getSpotDirectLightIrradiance( spotLight, geometry, directLight );', 'spotLight.position'));
         c = c.replace('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', cut('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', null));
@@ -209,8 +253,8 @@ export function buildGasStation(scene, env) {
     })();
     function shopMask(mat) {
         mat.onBeforeCompile = function (sh) {
-            sh.uniforms.uViewToShop = MASK.viewToShop; sh.uniforms.uShopMin = MASK.min; sh.uniforms.uShopMax = MASK.max; sh.uniforms.uMaskOn = MASK.on;
-            sh.fragmentShader = 'uniform mat4 uViewToShop;\nuniform vec3 uShopMin;\nuniform vec3 uShopMax;\nuniform float uMaskOn;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', LIGHT_CHUNK);
+            sh.uniforms.uViewToShop = MASK.viewToShop; sh.uniforms.uShopMin = MASK.min; sh.uniforms.uShopMax = MASK.max; sh.uniforms.uMaskOn = MASK.on; sh.uniforms.uShopFill = MASK.fill;
+            sh.fragmentShader = 'uniform mat4 uViewToShop;\nuniform vec3 uShopMin;\nuniform vec3 uShopMax;\nuniform float uMaskOn;\nuniform vec3 uShopFill;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', LIGHT_CHUNK);
         };
         mat.customProgramCacheKey = function () { return 'bt-shopmask'; };
         return mat;
@@ -258,8 +302,7 @@ export function buildGasStation(scene, env) {
 
     // plafonniers
     [[-3.6, -1.0, 0.3, 4.6], [-0.4, -1.0, 0.3, 4.6], [3.5, 0.3, 4.0, 0.3], [-2.5, 4.5, 3.6, 0.3]].forEach(function (s) { mk(s[2], 0.05, s[3], mLight, s[0], WH - 0.07, s[1]); });
-    glow(scene, lx(-2.2), FY + 2.9, lz(-1.0), 0xffeccc, 14, 0.5);
-    glow(scene, lx(3.2), FY + 2.9, lz(3.0), 0xffeccc, 12, 0.4);
+    glow(scene, lx(0), FY + 3.0, lz(-0.5), 0xffe9c4, 16, 0.38);
 
     // ---------- produits (un seul InstancedMesh pour tous) ----------
     const prodList = [];
@@ -312,7 +355,6 @@ export function buildGasStation(scene, env) {
     shelfUnit({ axis: 'z', cx: -5.8, cz: -3.4, len: 5.0, faces: [{ f: 1, r: 'drinks' }], levels: [0.3, 0.8, 1.3] });
     mk(0.03, 1.5, 4.9, mFridgeBack, -5.77, 0.2, -3.4);
     mk(0.03, 1.5, 4.9, mGlass, -5.36, 0.2, -3.4);
-    glow(scene, lx(-5.0), FY + 1.2, lz(-3.4), 0xbfe4f0, 8, 0.3);
 
     // bidons d'essence : étagère intérieure (près de la porte) + pile dehors
     mk(1.8, 0.1, 0.6, mTrim, -1.9, 0, 6.5); solid(-2.8, -1.0, 6.2, 6.8);
@@ -334,7 +376,7 @@ export function buildGasStation(scene, env) {
         const pN = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.2), sm); pN.position.set(lx(3.0), FY + 1.35, lz(2.9) - 0.03); pN.rotation.set(0.3, Math.PI, 0); scene.add(pN);
     }
     mk(0.34, 0.4, 0.34, mTrim, 5.2, 1.06, 3.05); mk(0.05, 0.05, 0.05, new THREE.MeshBasicMaterial({ color: 0xff3a2a }), 5.2, 1.4, 2.87);   // machine à café
-    glow(scene, lx(3.0), FY + 1.4, lz(2.7), 0x7fe0a0, 3, 0.25);
+    
     // tabouret de Lou derrière le comptoir
     mk(0.38, 0.05, 0.38, mWood, 4.6, 0.5, 4.4); mk(0.06, 0.5, 0.06, mMetal, 4.6, 0, 4.4);
     // présentoir de snacks au milieu de l'est
@@ -349,7 +391,7 @@ export function buildGasStation(scene, env) {
     const bedG = new THREE.Group(); scene.add(bedG);
     mk(2.1, 0.3, 1.0, mWood, 4.75, 0, -6.3, bedG); mk(2.0, 0.2, 0.92, mMat, 4.75, 0.3, -6.3, bedG); mk(0.4, 0.1, 0.6, mMat, 5.45, 0.5, -6.3, bedG); mk(1.2, 0.06, 0.96, mBlanket, 4.2, 0.5, -6.3, bedG); solid(3.7, 5.8, -6.8, -5.8);
     mk(0.45, 0.5, 0.45, mWood, 3.4, 0, -6.55); mk(0.2, 0.24, 0.2, mLamp, 3.4, 0.5, -6.55); solid(3.17, 3.63, -6.8, -6.3);
-    glow(scene, lx(3.4), FY + 1.0, lz(-6.4), 0xffb36a, 7, 0.4);
+    glow(scene, lx(3.6), FY + 2.2, lz(-5.2), 0xffe0b0, 9, 0.28);
     mk(0.6, 0.45, 0.6, mCrate, 2.4, 0, -6.4); mk(0.6, 0.45, 0.6, mCrate, 2.4, 0.45, -6.4); mk(0.6, 0.45, 0.6, mCrate, 2.4, 0, -5.7); solid(2.1, 2.7, -6.8, -5.4);
 
     // façade : enseignes (SHOP, OPEN / RING BELL / CLOSED), lampe au-dessus de la porte
@@ -643,6 +685,14 @@ export function buildGasStation(scene, env) {
             if (c.liters - c.done <= 0.005) { c.done = c.liters; endFuel(c); }
         }
     }
+    function mergeVehicles(a, b) {                // a = outside.js (prioritaire), b = registre : on ajoute ceux qui manquent (même id ou même place = déjà là)
+        const out = a.slice();
+        b.forEach(function (r) {
+            const dup = a.some(function (q) { return q.id === r.id || Math.hypot(q.x - r.x, q.z - r.z) < 1.8; });
+            if (!dup) out.push(r);
+        });
+        return out;
+    }
     function registryVehicles() {                 // si outside.js ne branche pas host.vehicles : on lit le registre de objects/vehicle.js
         const V = typeof window !== 'undefined' ? window.BadTherapistVehicles : null; if (!V) return [];
         return V.list().filter(function (v) { return v.tank && v.getPose; }).map(function (v) {
@@ -652,7 +702,7 @@ export function buildGasStation(scene, env) {
         });
     }
     function vehicleTick(dt) {
-        let list = []; try { list = host.vehicles ? host.vehicles() || [] : registryVehicles(); } catch (e) { list = []; }
+        let list = []; try { list = mergeVehicles(host.vehicles ? host.vehicles() || [] : [], registryVehicles()); } catch (e) { list = []; }
         list = list.concat(fake); vehMap = {};
         list.forEach(function (v) {
             vehMap[v.id] = v;
@@ -745,7 +795,6 @@ export function buildGasStation(scene, env) {
     function pMoney() { const m = BTx().money; return m ? m.get() : 0; }
     function itemN(id) { const it = BTx().items; return it ? it.count(id) : 0; }
     function canHold(id, n) { const it = BTx().items; return !!(it && it.canAdd(id, n)); }
-    function refillPrice() { return Math.ceil(cfg.jerryLiters * cfg.fuelPerLiter - 1e-9); }
     function sline(kind, vars) { let t = pick(lines(kind)); if (vars) Object.keys(vars).forEach(function (k) { t = t.split('{' + k + '}').join(vars[k]); }); return t; }
     function bedBusy() { return !!(bed && bed.isSleeping()); }
     function shopBusy() { return !!(ui && (ui.mode === 'shop' || ui.mode === 'confirm' || ui.mode === 'greet')); }
@@ -765,14 +814,17 @@ export function buildGasStation(scene, env) {
     function ensureUI() {
         if (ui) return ui;
         if (typeof document === 'undefined' || !document.body || !document.head) return null;
-        const st = document.createElement('style'); st.textContent = CSS + CSS2; document.head.appendChild(st);
+        const st = document.createElement('style'); st.textContent = CSS + CSS2 + CSS3; document.head.appendChild(st);
         const btn = document.createElement('button'); btn.className = 'bt-gas-btn'; btn.textContent = 'Buy — Lou’s register';
         const panel = document.createElement('div'); panel.className = 'bt-gas-panel'; panel.style.display = 'none';
         const cap = document.createElement('div'); cap.className = 'bt-gas-cap';
+        const sbtn = document.createElement('button'); sbtn.className = 'bt-gas-btn'; sbtn.textContent = 'Sleep — Lou’s bed'; sbtn.style.display = 'none';
+        document.body.appendChild(sbtn);
         document.body.appendChild(btn); document.body.appendChild(panel); document.body.appendChild(cap);
-        ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (ev) { panel.addEventListener(ev, function (e) { e.stopPropagation(); }); btn.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+        ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (ev) { panel.addEventListener(ev, function (e) { e.stopPropagation(); }); btn.addEventListener(ev, function (e) { e.stopPropagation(); }); sbtn.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+        sbtn.addEventListener('click', function () { if (bed && !bed.isSleeping()) { exitLock(); sbtn.style.display = 'none'; bed.startSleep(); } });
         btn.addEventListener('click', openShop); panel.addEventListener('click', onPanelClick);
-        ui = { btn: btn, panel: panel, cap: cap, mode: '', capT: 0 };
+        ui = { btn: btn, sbtn: sbtn, panel: panel, cap: cap, mode: '', capT: 0 };
         return ui;
     }
     function showCap(text) { const u = ensureUI(); if (!u) return; u.cap.textContent = 'Lou: ' + text; u.cap.style.display = 'block'; clearTimeout(u.capT); u.capT = setTimeout(function () { u.cap.style.display = 'none'; }, 4200); }
@@ -801,7 +853,6 @@ export function buildGasStation(scene, env) {
     function greetKind() {
         const money = pMoney(), V = typeof window !== 'undefined' ? window.BadTherapistVehicles : null, tr = V && V.get ? V.get('truck') : null;
         if (money < 0) return 'greetDebt';
-        if (itemN('jerrycan_empty') > 0) return 'greetEmpty';
         if (itemN('jerrycan') > 0 && Math.random() < 0.7) return 'greetCan';
         if (tr && tr.tank && tr.tank.level < tr.tank.cap * 0.2) return 'greetLow';
         if (money <= 2) return 'greetBroke';
@@ -813,22 +864,26 @@ export function buildGasStation(scene, env) {
         say(panelLine, 3000);
     }
     function renderGreet() {
-        const money = pMoney(), hasEmpty = itemN('jerrycan_empty') > 0;
+        const money = pMoney();
         let h = head(panelLine, money < 0 ? 'Your tab: ' + (-money) : '');
         h += '<div class="bt-gas-ch"><button data-a="browse">Look at the shelves</button>';
         h += '<button data-a="buycan">Buy a jerrycan (' + cfg.jerryLiters + ' L) — ' + fmt(cfg.jerryPrice) + '</button>';
-        if (hasEmpty) h += '<button data-a="fillcan">Fill my empty jerrycan — ' + fmt(refillPrice()) + '</button>';
         h += '<button data-a="close">Never mind</button></div>';
         ui.panel.innerHTML = h;
     }
     function cartTotal() { let t = 0; GAS_CATALOG.forEach(function (i) { t += (cart[i.id] || 0) * i.price; }); return t; }
     function cartLines() { return GAS_CATALOG.filter(function (i) { return cart[i.id] > 0; }).map(function (i) { return { id: i.id, name: i.name, qty: cart[i.id], price: i.price, item: i.item, liters: i.liters }; }); }
     function renderShop() {
-        let h = head(panelLine, 'Credit: you can owe me up to ' + cfg.creditLimit + '. Your money: ' + pMoney());
+        let h = head(panelLine, 'Your money: ' + pMoney() + ' · credit up to ' + cfg.creditLimit);
         RAYON_ORDER.forEach(function (rk) {
             const items = GAS_CATALOG.filter(function (i) { return i.rayon === rk; }); if (!items.length) return;
-            h += '<div class="bt-gas-r">' + RAYONS[rk].label + '</div>';
-            items.forEach(function (i) { h += '<div class="bt-gas-row"><span>' + i.name + '</span><b>' + fmt(i.price) + '</b><button data-a="-" data-id="' + i.id + '">−</button><i>' + (cart[i.id] || 0) + '</i><button data-a="+" data-id="' + i.id + '">+</button></div>'; });
+            h += '<div class="bt-gas-r">' + RAYONS[rk].label + '</div><div class="bt-grid">';
+            items.forEach(function (i) {
+                const n = cart[i.id] || 0;
+                h += '<div class="bt-card' + (n ? ' on' : '') + '"><div class="bt-pic" data-a="+" data-id="' + i.id + '">' + iconSvg(i) + (n ? '<em>' + n + '</em>' : '') + '<b>' + fmt(i.price) + '</b></div>' +
+                    '<div class="bt-nm">' + i.name + '</div><div class="bt-qty"><button data-a="-" data-id="' + i.id + '">−</button><i>' + n + '</i><button data-a="+" data-id="' + i.id + '">+</button></div></div>';
+            });
+            h += '</div>';
         });
         h += '<div class="bt-gas-t"><span>Total ' + fmt(cartTotal()) + '</span><button data-a="pay">Pay</button><button data-a="back">Back</button><button data-a="close">Close</button></div>';
         const keep = ui.panel.scrollTop; ui.panel.innerHTML = h; ui.panel.scrollTop = keep;
@@ -836,11 +891,11 @@ export function buildGasStation(scene, env) {
     // « vous êtes sûr ? » : oui / non
     function goConfirm(what) {
         confirmFor = what;
-        const total = what === 'fill' ? refillPrice() : cartTotal();
-        if (what === 'shop' && total <= 0) return;
+        const total = cartTotal();
+        if (total <= 0) return;
         ui.mode = 'confirm'; reg.dirty = true;
         const after = pMoney() - total;
-        ui.panel.innerHTML = head(sline(what === 'fill' ? 'fillOffer' : 'confirm', { total: fmt(total) }), 'Total ' + fmt(total) + (after < 0 ? ' — you’ll owe ' + (-after) + ' after this' : '')) +
+        ui.panel.innerHTML = head(sline('confirm', { total: fmt(total) }), 'Total ' + fmt(total) + (after < 0 ? ' — you’ll owe ' + (-after) + ' after this' : '')) +
             '<div class="bt-gas-yn"><button data-a="yes">Yes</button><button data-a="no">No</button></div>';
         ui.panel.scrollTop = 0;
         say(ui.panel.querySelector('.bt-gas-say').textContent.replace(/^Lou: “|”$/g, ''), 3000);
@@ -864,19 +919,8 @@ export function buildGasStation(scene, env) {
         if (L.state === 'idle') act('work', 2.6, null);
         reg.paid = clock; reg.dirty = true;
     }
-    function fillCan() {
-        const total = refillPrice();
-        if (itemN('jerrycan_empty') < 1) { denied('noEmpty', 'greet'); return; }
-        if (charge('player', total, 'shop') === false) { denied('noCredit', 'greet'); return; }
-        const it = BTx().items; it.remove('jerrycan_empty', 1); it.add('jerrycan', 1);
-        ledger.till += total; ledger.fuelStock -= cfg.jerryLiters;
-        closePanel(); kaching(); say(sline('filled', { total: fmt(total) }), 3400);
-        emit({ kind: 'shop', buyer: 'player', lines: [{ id: 'jerrycan_refill', name: 'jerrycan refill ' + cfg.jerryLiters + ' L', qty: 1, price: total }], total: total, paid: true });
-        if (L.state === 'idle') act('work', 2.2, null);
-        reg.paid = clock; reg.dirty = true;
-    }
     function onPanelClick(e) {
-        const b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || !ui || b.disabled) return;
+        const b = e.target && e.target.closest ? e.target.closest('[data-a],[data-l]') : null; if (!b || !ui || b.disabled) return;
         const a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), l = b.getAttribute('data-l');
         if (ui.mode === 'order') {
             const c = pendingOrder; if (!c) return;
@@ -887,7 +931,6 @@ export function buildGasStation(scene, env) {
         } else if (ui.mode === 'greet') {
             if (a === 'browse') { ui.mode = 'shop'; panelLine = sline('browse'); renderShop(); beep(); }
             else if (a === 'buycan') { cart = { jerrycan: 1 }; beep(); goConfirm('shop'); }
-            else if (a === 'fillcan') { beep(); goConfirm('fill'); }
             else if (a === 'close') { say(sline('never'), 2500); closePanel(); }
         } else if (ui.mode === 'shop') {
             if (a === '+') { cart[id] = (cart[id] || 0) + 1; beep(); reg.dirty = true; }
@@ -897,8 +940,8 @@ export function buildGasStation(scene, env) {
             else if (a === 'pay') { goConfirm('shop'); return; }
             renderShop();
         } else if (ui.mode === 'confirm') {
-            if (a === 'yes') { if (confirmFor === 'fill') fillCan(); else payShop(); }
-            else if (a === 'no') { say(sline('declined'), 2500); if (confirmFor === 'fill') { ui.mode = 'greet'; panelLine = sline('menu'); renderGreet(); } else { ui.mode = 'shop'; renderShop(); } reg.dirty = true; }
+            if (a === 'yes') payShop();
+            else if (a === 'no') { say(sline('declined'), 2500); ui.mode = 'shop'; renderShop(); reg.dirty = true; }
         }
     }
     function uiTick() {
@@ -906,6 +949,8 @@ export function buildGasStation(scene, env) {
         const near = PL && inShopXZ(PL.x, PL.z) && Math.hypot(PL.x - lx(3.0), PL.z - lz(2.0)) < 2.8 && L.state !== 'asleep' && L.mode !== 'away' && !bedBusy();
         const atReg = Math.hypot(L.x - NODE.reg.x, L.z - NODE.reg.z) < 1.6;
         u.btn.style.display = near && u.mode === '' && atReg ? 'block' : 'none';
+        const nearBed = PL && bed && inShopXZ(PL.x, PL.z) && Math.hypot(PL.x - bedPos.x, PL.z - bedPos.z) < 3.0 && !bed.isSleeping() && L.state !== 'asleep' && !L.onBed && u.mode === '';
+        u.sbtn.style.display = nearBed ? 'block' : 'none';
         if ((u.mode === 'shop' || u.mode === 'greet' || u.mode === 'confirm') && !near) closePanel();
     }
 
@@ -914,7 +959,6 @@ export function buildGasStation(scene, env) {
         if (L.state === 'asleep') return { kind: 'closed' };
         const c = L.cust;
         if (c && c.step === 'fuel') return { kind: 'pump', litres: c.done || 0, total: Math.ceil((c.done || 0) * (c.price || cfg.fuelPerLiter) - 1e-9) };
-        if (ui && ui.mode === 'confirm' && confirmFor === 'fill') return { kind: 'rows', rows: [{ l: 'FILL JERRYCAN', r: fmt(refillPrice()) }], total: refillPrice(), pay: true };
         if (ui && (ui.mode === 'shop' || ui.mode === 'confirm')) {
             const ls = cartLines();
             return { kind: 'rows', rows: ls.map(function (q) { return { l: q.qty + 'x ' + q.name.slice(0, 15), r: fmt(q.qty * q.price) }; }), total: cartTotal(), pay: ui.mode === 'confirm' };
@@ -963,7 +1007,7 @@ export function buildGasStation(scene, env) {
     // ---------- le lit de Lou : le joueur peut y dormir ----------
     function bedTick(dt, ctx) {
         if (!bed && !bedTried) {
-            const cam = (ctx && ctx.camera) || env.camera, cv = (typeof document !== 'undefined' && document.getElementById('gc')) || env.canvas;
+            const cam = (ctx && ctx.camera) || env.camera || (typeof window !== 'undefined' ? window.BadTherapistCamera : null), cv = (typeof window !== 'undefined' && window.BTCanvas) || (typeof document !== 'undefined' && document.getElementById('gc')) || env.canvas;
             if (cam && cv) {
                 bedTried = true;
                 try {
@@ -978,6 +1022,126 @@ export function buildGasStation(scene, env) {
         bed.update(dt);
         const locks = typeof window !== 'undefined' ? window.BTLocks : null;
         if (locks) { if (bed.isSleeping()) { locks.add('gasbed'); if (ui && ui.mode) closePanel(); } else locks.delete('gasbed'); }
+    }
+
+    // ==========================================
+    // LE CORPS DE LOU (modèle détaillé, animé) : visage dessiné, casquette, cheveux, chemise + tablier avec badge, bras à coude, jambes à genou, bottes.
+    // Il remplace le corps générique (cfg.ownBody = false pour revenir à l'ancien). Animations : walk, run, idle, talk, work (il tape sur la caisse), sit, sleep, carry.
+    // ==========================================
+    const louG = new THREE.Group(); louG.visible = false; scene.add(louG);
+    const LB = (function () {
+        const look = (lou && lou.look) || {};
+        const lm = function (c, r, e) { return shopMask(new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.85 : r, emissive: e || 0x000000, emissiveIntensity: 0.0 })); };
+        const skin = look.skin || '#d8b08c', shirt = look.shirt || '#b83232', pants = look.pants || '#333338', hairC = look.hair || '#2b1b10', capC = look.hatColor || '#b83232';
+        const mSkin = lm(skin, 0.7), mShirt = lm(shirt, 0.9), mPants = lm(pants, 0.9), mHair = lm(hairC, 0.9), mCap = lm(capC, 0.8), mApron = lm(0x39464f, 0.95), mBoot = lm(0x1d1a18, 0.8), mWhite = lm(0xf2efe6, 0.7), mDark = lm(0x23262a, 0.8), mBelt = lm(0x2a211a, 0.8);
+        const bx = function (w, h, d, m, x, y, z, par) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); (par || null) && par.add(q); return q; };
+        const faceTex = function (open) {
+            if (typeof document === 'undefined') return null;
+            const c = document.createElement('canvas'); c.width = c.height = 64; const k = c.getContext('2d');
+            k.fillStyle = skin; k.fillRect(0, 0, 64, 64);
+            k.fillStyle = 'rgba(60,35,20,0.16)'; for (let i = 0; i < 70; i++) k.fillRect(8 + Math.random() * 48, 40 + Math.random() * 20, 1.4, 1.4);      // barbe de trois jours
+            k.fillStyle = 'rgba(0,0,0,0.12)'; k.fillRect(12, 31, 14, 3); k.fillRect(38, 31, 14, 3);                                                     // cernes
+            k.fillStyle = '#f4efe6'; k.fillRect(12, 25, 14, 7); k.fillRect(38, 25, 14, 7);                                                              // yeux
+            k.fillStyle = '#2b2118'; k.fillRect(17, 26, 6, 6); k.fillRect(43, 26, 6, 6);
+            k.fillStyle = '#ffffff'; k.fillRect(18, 26, 2, 2); k.fillRect(44, 26, 2, 2);
+            k.fillStyle = hairC; k.fillRect(11, 19, 16, 4); k.fillRect(37, 19, 16, 4);                                                                  // sourcils
+            k.fillStyle = 'rgba(80,45,25,0.35)'; k.fillRect(30, 30, 4, 12); k.fillRect(27, 41, 10, 2);                                                  // nez
+            if (open) { k.fillStyle = '#4a1d1d'; k.fillRect(25, 47, 14, 7); k.fillStyle = '#f4efe6'; k.fillRect(26, 47, 12, 2); }
+            else { k.fillStyle = '#7a3a2e'; k.fillRect(25, 49, 14, 3); }
+            const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t;
+        };
+        const tClosed = faceTex(false), tOpen = faceTex(true);
+        const faceMat = shopMask(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tClosed, roughness: 0.7 }));
+
+        const root = new THREE.Group(); louG.add(root);                // root = tout le corps (pour allonger / assoir)
+        const body = new THREE.Group(); root.add(body);
+
+        // jambes
+        const leg = function (sx) {
+            const hip = new THREE.Group(); hip.position.set(sx * 0.11, 0.9, 0); body.add(hip);
+            const th = bx(0.18, 0.46, 0.21, mPants, 0, -0.23, 0); hip.add(th);
+            const knee = new THREE.Group(); knee.position.y = -0.46; hip.add(knee);
+            knee.add(bx(0.16, 0.4, 0.19, mPants, 0, -0.2, 0));
+            knee.add(bx(0.17, 0.1, 0.27, mBoot, 0, -0.43, 0.04));
+            return { hip: hip, knee: knee };
+        };
+        const LL = leg(-1), RL = leg(1);
+        // torse
+        const torso = new THREE.Group(); torso.position.y = 0.9; body.add(torso);
+        torso.add(bx(0.46, 0.58, 0.27, mShirt, 0, 0.29, 0));
+        torso.add(bx(0.47, 0.06, 0.28, mBelt, 0, 0.03, 0));
+        const ap = bx(0.38, 0.44, 0.025, mApron, 0, 0.27, 0.148); torso.add(ap);
+        torso.add(bx(0.12, 0.09, 0.03, mApron, 0.1, 0.4, 0.158));                                          // poche
+        const tag = bx(0.09, 0.045, 0.01, mWhite, -0.11, 0.46, 0.154); torso.add(tag);                        // badge
+        torso.add(bx(0.22, 0.045, 0.22, mShirt, 0, 0.6, 0));                                                 // col
+        // bras
+        const arm = function (sx) {
+            const sh = new THREE.Group(); sh.position.set(sx * 0.3, 0.52, 0); torso.add(sh);
+            sh.add(bx(0.14, 0.3, 0.16, mShirt, 0, -0.15, 0));
+            const el = new THREE.Group(); el.position.y = -0.3; sh.add(el);
+            el.add(bx(0.115, 0.28, 0.13, mSkin, 0, -0.14, 0));
+            el.add(bx(0.125, 0.06, 0.14, mShirt, 0, -0.02, 0));                                            // manche retroussée
+            el.add(bx(0.11, 0.11, 0.12, mSkin, 0, -0.33, 0));                                              // main
+            return { sh: sh, el: el };
+        };
+        const LA = arm(-1), RA = arm(1);
+        // tête
+        const neck = bx(0.12, 0.09, 0.12, mSkin, 0, 0.64, 0); torso.add(neck);
+        const head = new THREE.Group(); head.position.y = 0.68; torso.add(head);
+        const hmesh = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.35, 0.29), [mSkin, mSkin, mSkin, mSkin, faceMat, mSkin]); hmesh.position.y = 0.175; head.add(hmesh);
+        head.add(bx(0.33, 0.1, 0.07, mHair, 0, 0.3, -0.12)); head.add(bx(0.33, 0.2, 0.06, mHair, 0, 0.2, -0.15));
+        head.add(bx(0.035, 0.1, 0.2, mHair, -0.165, 0.27, -0.03)); head.add(bx(0.035, 0.1, 0.2, mHair, 0.165, 0.27, -0.03));      // pattes
+        head.add(bx(0.04, 0.09, 0.055, mSkin, -0.175, 0.17, 0)); head.add(bx(0.04, 0.09, 0.055, mSkin, 0.175, 0.17, 0));        // oreilles
+        head.add(bx(0.345, 0.1, 0.325, mCap, 0, 0.39, -0.01));                                             // casquette : calotte
+        head.add(bx(0.345, 0.035, 0.1, mCap, 0, 0.345, 0.15));
+        const visor = bx(0.3, 0.02, 0.17, mCap, 0, 0.34, 0.255); visor.rotation.x = 0.12; head.add(visor);  // visière
+        head.add(bx(0.11, 0.05, 0.01, mWhite, 0, 0.395, 0.162));                                           // logo
+        louG.scale.setScalar(0.93);
+        return { root: root, body: body, torso: torso, head: head, LL: LL, RL: RL, LA: LA, RA: RA, faceMat: faceMat, tClosed: tClosed, tOpen: tOpen, ap: ap };
+    })();
+    const BP = { ph: 0, mouthT: 0, t: 0, cur: { tl: 0, tr: 0, kl: 0, kr: 0, al: 0, ar: 0, el: 0, er: 0, ay: 0, lean: 0, hy: 0, hp: 0, by: 0, lie: 0, rz: 0 } };
+    function louBodyTick(dt) {
+        if (!cfg.ownBody) { louG.visible = false; return; }
+        const vis = L.visible !== false && L.mode !== 'away';
+        louG.visible = vis; if (!vis) return;
+        BP.t += dt;
+        const a = L.anim, cur = BP.cur, moving = a === 'walk' || a === 'run', sleeping = a === 'sleep' || L.state === 'asleep';
+        BP.ph += dt * (a === 'run' ? 11 : 7.2);
+        const sw = Math.sin(BP.ph), sw2 = Math.sin(BP.ph + Math.PI);
+        const T = { tl: 0, tr: 0, kl: 0, kr: 0, al: 0, ar: 0, el: 0.08, er: 0.08, ay: 0, lean: 0, hy: 0, hp: 0, by: 0, lie: 0, rz: 0 };
+        const breathe = Math.sin(BP.t * 1.7) * 0.012;
+        if (moving) {
+            const amp = a === 'run' ? 0.95 : 0.6;
+            T.tl = sw * amp; T.tr = sw2 * amp; T.kl = Math.max(0, -sw) * amp * 1.1; T.kr = Math.max(0, -sw2) * amp * 1.1;
+            T.al = sw2 * amp * 0.8; T.ar = sw * amp * 0.8; T.el = a === 'run' ? 1.0 : 0.25; T.er = T.el; T.lean = a === 'run' ? 0.18 : 0.04; T.by = -Math.abs(Math.sin(BP.ph)) * 0.025;
+        } else if (a === 'talk') {
+            T.ar = -0.5 + Math.sin(BP.t * 4.3) * 0.28; T.er = -0.9 + Math.sin(BP.t * 6.1) * 0.25; T.al = 0.05; T.hp = Math.sin(BP.t * 3.1) * 0.05;
+        } else if (a === 'work') {
+            T.al = -0.75; T.ar = -0.75; T.el = -0.85 + Math.sin(BP.t * 14) * 0.12; T.er = -0.85 + Math.sin(BP.t * 14 + 1.6) * 0.12; T.lean = 0.1; T.hp = 0.22;
+        } else if (a === 'sit') {
+            T.tl = -1.45; T.tr = -1.45; T.kl = 1.45; T.kr = 1.45; T.by = -0.34; T.al = -0.35; T.ar = -0.35; T.el = -0.5; T.er = -0.5;
+        } else if (sleeping) {
+            T.lie = 1; T.al = 0.05; T.ar = 0.05; T.el = -0.5; T.er = -0.5;
+        } else {
+            T.al = Math.sin(BP.t * 1.3) * 0.03; T.ar = -Math.sin(BP.t * 1.3) * 0.03;
+        }
+        if (L.carry != null && !sleeping) { T.ar = -1.15; T.er = -0.35; }                                      // il tient le pistolet de la pompe
+        // regarde le joueur quand il est près et que Lou ne bouge pas
+        if (!moving && !sleeping && PL) { const dx = PL.x - L.x, dz = PL.z - L.z; if (dx * dx + dz * dz < 36) { T.hy = Math.max(-0.9, Math.min(0.9, normAng(Math.atan2(dx, dz) - L.heading))); T.hp += 0.04; } }
+        const k = 1 - Math.exp(-dt * 12);
+        Object.keys(T).forEach(function (n) { cur[n] += (T[n] - cur[n]) * k; });
+        LB.LL.hip.rotation.x = cur.tl; LB.RL.hip.rotation.x = cur.tr; LB.LL.knee.rotation.x = cur.kl; LB.RL.knee.rotation.x = cur.kr;
+        LB.LA.sh.rotation.x = cur.al; LB.RA.sh.rotation.x = cur.ar; LB.LA.el.rotation.x = cur.el; LB.RA.el.rotation.x = cur.er;
+        LB.torso.rotation.x = cur.lean; LB.torso.scale.y = 1 + breathe; LB.head.rotation.y = cur.hy; LB.head.rotation.x = cur.hp; LB.body.position.y = cur.by;
+        // bouche : elle s'ouvre et se ferme quand il parle
+        const talking = a === 'talk' || L.talkUntil > clock;
+        if (talking) { BP.mouthT += dt; LB.faceMat.map = (Math.floor(BP.mouthT / 0.16) % 2) ? LB.tOpen : LB.tClosed; } else LB.faceMat.map = LB.tClosed;
+        // position / orientation
+        louG.position.set(L.x, L.y, L.z);
+        if (cur.lie > 0.5 || sleeping) {                                                                       // allongé sur le lit : la tête vers l'oreiller (est)
+            louG.position.set(bedPos.x, bedPos.y + 0.2, bedPos.z); louG.rotation.y = -Math.PI / 2;
+            LB.root.rotation.x = -Math.PI / 2 * Math.min(1, cur.lie); LB.root.position.z = 0.87 * Math.min(1, cur.lie);
+        } else { louG.rotation.y = L.heading; LB.root.rotation.x = 0; LB.root.position.z = 0; }
     }
 
     // ==========================================
@@ -1024,7 +1188,7 @@ export function buildGasStation(scene, env) {
     function tick(dt, ctx) {
         clock += dt;
         PL = playerPos(ctx);
-        doorTick(dt); vehicleTick(dt); louTick(dt); uiTick(); regTick(dt); bedTick(dt, ctx);
+        doorTick(dt); vehicleTick(dt); louTick(dt); uiTick(); regTick(dt); bedTick(dt, ctx); louBodyTick(dt);
         const asleep = L.state === 'asleep', away = L.mode === 'away';
         signOpen.visible = !asleep && !away; signRing.visible = asleep && !away; signClosed.visible = away;
     }
@@ -1037,12 +1201,13 @@ export function buildGasStation(scene, env) {
         attach: function (h) { Object.assign(host, h || {}); return api; },
         attachDefaults: function (h) { Object.keys(h || {}).forEach(function (k) { if (!host[k]) host[k] = h[k]; }); return api; },   // ne remplace pas ce que outside.js a déjà branché      // { say(id,text,ms), charge(buyer,total,why)->bool, vehicles()->[{id,x,z,speed,isPlayer,tank,refuel}], visitors(), onSale(detail), player() }
         controls: function (actor) { return !actor || (!actor.travel && !actor.ride); },      // Lou est toujours à son poste (setMode('away') pour l'envoyer ailleurs)
-        pose: function () { return { x: L.x, y: L.y, z: L.z, heading: normAng(L.heading), anim: L.state === 'moving' && !L.path.length ? 'idle' : L.anim, visible: L.visible }; },
+        pose: function () { return { x: L.x, y: L.y, z: L.z, heading: normAng(L.heading), anim: L.state === 'moving' && !L.path.length ? 'idle' : L.anim, visible: L.visible && !cfg.ownBody }; },
         status: function () { return 'Lou (' + L.mode + ', ' + L.state + (L.cust ? ', serving a car' : '') + ', tired ' + Math.round(Math.min(1, L.fatigue) * 100) + '%).'; },
         setMode: setMode, wake: function () { wake('bell'); }, ring: ring,
         isAsleep: function () { return L.state === 'asleep'; },
         isPlayerSleeping: function () { return !!(bed && bed.isSleeping()); },     // le joueur dort dans le lit de Lou
         sleepInBed: function () { if (bed) bed.startSleep(); return !!bed; },        // test console : BadTherapistGas.sleepInBed()
+        shopLight: function (r, g, b) { MASK.fill.value.set(r, g, b); return 'interior fill ' + [r, g, b].join(','); },     // règle la lumière de fond du magasin (défaut 0.6, 0.55, 0.47)
         shopMask: function (on) { MASK.on.value = on ? 1 : 0; return on ? 'interior ignores outside lights' : 'old lighting'; },
         bed: bedPos,
         test: {                                                                    // tests dans la console (F12)
