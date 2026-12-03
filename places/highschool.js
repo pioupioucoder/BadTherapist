@@ -5720,6 +5720,7 @@ try {
 // ═══════════════════════════════════════════════════════════════════════
 
 // Étage / escalier / ascenseur : hauteur du sol à (px,pz) (repère du lycée)
+let _lastFloorY = 0;   // hauteur de sol mémorisée par le lycée lui-même (ne dépend plus de la hauteur remise à zéro par le monde)
 function floorYAt(px, pz){
     // Paramètres escalier (identiques à la construction)
     const nSteps = 8, stepH = 0.3125, stepD = 0.75;
@@ -5733,7 +5734,7 @@ function floorYAt(px, pz){
     const FL = 5;
 
     function getFloorY(){
-      const currentY = camera.position.y;
+      const currentY = _lastFloorY + 1.7;
       const onUpperFloor = currentY > 6.0;
 
       // Si le joueur est complètement dehors du lycée, sol = 0
@@ -5783,7 +5784,8 @@ function floorYAt(px, pz){
       return 0;
     }
 
-    return getFloorY();
+    _lastFloorY = getFloorY();
+    return _lastFloorY;
 }
 
 function inCompound(x, z){ return x > -45 && x < 45 && z > -158 && z < 30; }
@@ -5819,8 +5821,16 @@ function refreshAction(){
   if(key !== _actKey){ _actKey = key; _action.show(label, ()=>{ if(_actFn) _actFn(); }); }
 }
 
+let _errOnce = false;
 let _heightCtl = false;      // vrai quand le lycée fixe lui-même la hauteur du joueur (escaliers, ascenseur, étages)
 function update(dt, time){
+  try { _updateInner(dt, time); }
+  catch(e){
+    if(!_errOnce){ _errOnce = true; console.error('[lycée] erreur dans update :', (e && e.message) || e, e && e.stack); }
+    if(_heightCtl) { try { _flushPlayer(); } catch(e2){} }   // on garde au moins la position/hauteur du joueur
+  }
+}
+function _updateInner(dt, time){
   _heightCtl = false;
   // joueur -> repère du lycée
   camera.position.copy(REALCAM.position).sub(ORIGIN);
@@ -5836,6 +5846,7 @@ function update(dt, time){
   else if(floraRoot.visible) floraRoot.visible = false;
   _active = near;
   if(!near){
+    _lastFloorY = 0;
     if(_actKey){ _action.hide(); _actKey=''; }
     brendard.hideUI();
     return;
@@ -5847,6 +5858,7 @@ function update(dt, time){
   const busy = !!(OPTS.isBusy && OPTS.isBusy());
   const inZone = !busy && (STANDALONE || inCompound(camera.position.x, camera.position.z) || nearSecret(camera.position.x, camera.position.z));
   _heightCtl = inZone;
+  if(!inZone) _lastFloorY = 0;
 
   if(inZone){
     if(isSeated){

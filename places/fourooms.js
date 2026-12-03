@@ -11,7 +11,9 @@ import * as THREE from 'three';
 //   - AUCUNE fenêtre : une seule ampoule au milieu, les bords de la pièce restent sombres
 //   - un grand tableau vert d'école qui affiche images/tableau.png (taille adaptée à l'image)
 //   - un carton vintage par terre, avec deux rabats qui s'ouvrent / se ferment par clic ;
-//     un bout de papier (images/cartonnote.png) est collé sur le dessus d'un rabat
+//     un bout de papier (images/cartonnote.png) est collé sur le dessus d'un rabat ;
+//     dedans : 2 enveloppes (realitem/0001.html = Blue Butterfly, realitem/0006.html = Friend) :
+//     un clic ouvre la page HTML en grand par-dessus le jeu (petit écran vintage déplaçable ; bouton Close / Échap pour fermer)
 //   - une armoire à 2 portes cliquables (une peluche My Melody à l'intérieur), un fauteuil, un tapis usé, du papier peint qui se décolle
 //   - le jeu RETIENT l'état de la porte, des 2 rabats et de l'armoire (localStorage + getSaveState)
 //
@@ -26,6 +28,7 @@ import * as THREE from 'three';
 //   doorIndex 0 = porte z -7.5 (gauche) | 1 = z -2.5 (droite) | 2 = z 2.5 (gauche) | 3 = z 7.5 (droite)
 //
 // Options facultatives : boardImage ('images/tableau.png'), paperImage ('images/cartonnote.png'),
+//   messages ([{ id, title, url, seal }, ...] : les enveloppes du carton),
 //   useLocalStorage (true), wallH (3.2 : hauteur sous plafond)
 //
 // Sauvegarde : fourooms.getSaveState() / fourooms.applySaveState(s) si apartment.js a son propre système.
@@ -529,14 +532,107 @@ export function buildFourooms(scene, o) {
     box(BL, BH, BT, mCard, 0, BH / 2, BW / 2 - BT / 2, cardbox);
     box(BT, BH, BW - 2 * BT, mCard, -BL / 2 + BT / 2, BH / 2, 0, cardbox);
     box(BT, BH, BW - 2 * BT, mCard, BL / 2 - BT / 2, BH / 2, 0, cardbox);
-    // Contenu (visible quand les rabats sont ouverts)
-    box(0.5, 0.14, 0.36, lam(0xcfc6a6), 0.15, 0.09, 0.02, cardbox);
-    box(0.3, 0.05, 0.22, lam(0x5a1a1a), 0.12, 0.185, 0.02, cardbox).rotation.y = 0.3;
-    box(0.26, 0.1, 0.2, lam(0x3a2a1a), -0.32, 0.06, -0.1, cardbox);
-    for (let i = 0; i < 4; i++) {
-        const ph = plane(0.12, 0.09, lam(0xd8d0b8, { side: THREE.DoubleSide }), -0.2 + i * 0.1, 0.17, 0.2 - i * 0.03, 0.3 + i * 0.1, 0.4 * i, cardbox);
-        ph.raycast = noop;
+    // Contenu du carton : 2 enveloppes (messages HTML) posées chacune sur une pile de papiers jaunis.
+    // Enveloppe 1 sous le rabat A (côté porte), enveloppe 2 sous le rabat B.
+    const SECRETS = {
+        '0001': { pass: '1203', hint: "I told you I don't care that you're late" },
+        '0006': { pass: '1709', hint: "you gave me 4 gifts/5 and you never knew Emu's one" }
+    };
+    const MSGS = o.messages || [
+        { id: '0001', title: 'Blue Butterfly', url: 'realitem/0001.html', seal: '#2f5fa8', stripe2: '#c9d9ee', ink: '#1d2f5a', stampBg: '#2f5fa8', motif: 'butterfly' },
+        { id: '0006', title: 'Friend Forever', url: 'realitem/0006.html', seal: '#a8323f', stripe2: '#f0cdd2', ink: '#5a1d2a', stampBg: '#a8323f', motif: 'heart' }
+    ];
+    const msgMats = [];
+    const SCRIPT = '"Segoe Script","Brush Script MT","Lucida Handwriting","Apple Chancery",cursive';
+    function drawButterfly(ctx, cx, cy, sc, col, dark) {
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+        ctx.fillStyle = col;
+        [-1, 1].forEach(function(k) {
+            ctx.beginPath(); ctx.ellipse(k * 16, -10, 17, 11, -k * 0.6, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(k * 12, 10, 11, 8, k * 0.6, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        [-1, 1].forEach(function(k) { ctx.beginPath(); ctx.arc(k * 19, -12, 3.2, 0, Math.PI * 2); ctx.fill(); });
+        ctx.fillStyle = dark; ctx.fillRect(-1.6, -16, 3.2, 34);
+        ctx.strokeStyle = dark; ctx.lineWidth = 1.4; ctx.beginPath();
+        ctx.moveTo(0, -16); ctx.quadraticCurveTo(-8, -30, -14, -28);
+        ctx.moveTo(0, -16); ctx.quadraticCurveTo(8, -30, 14, -28); ctx.stroke();
+        ctx.restore();
     }
+    function drawHeart(ctx, cx, cy, sc, col) {
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(0, 18);
+        ctx.bezierCurveTo(-36, -4, -22, -32, 0, -12);
+        ctx.bezierCurveTo(22, -32, 36, -4, 0, 18); ctx.fill();
+        ctx.restore();
+    }
+    function envelopeTex(d) {
+        const t = canvasTex(1024, 512, function(ctx, w, h) {
+            const PAPER = '#f3efe4', INK = '#1c1814';
+            ctx.fillStyle = PAPER; ctx.fillRect(0, 0, w, h);
+            for (let i = 0; i < 6; i++) {                                   // très légères taches de vieillissement
+                const x = rnd() * w, y = rnd() * h, rr = 60 + rnd() * 120;
+                const g = ctx.createRadialGradient(x, y, 2, x, y, rr);
+                g.addColorStop(0, 'rgba(150,125,80,0.10)'); g.addColorStop(1, 'rgba(150,125,80,0)');
+                ctx.fillStyle = g; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+            }
+            for (let i = 0; i < 450; i++) {
+                ctx.fillStyle = 'rgba(120,105,80,' + (0.03 + rnd() * 0.05) + ')';
+                ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+            }
+            ctx.strokeStyle = 'rgba(28,24,20,0.55)'; ctx.lineWidth = 3;     // cadre fin
+            ctx.strokeRect(22, 22, w - 44, h - 44);
+            const cx = w / 2, cy = h * 0.46;
+            ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(28,24,20,0.6)';    // rabat
+            ctx.beginPath(); ctx.moveTo(22, 22); ctx.lineTo(cx, cy); ctx.lineTo(w - 22, 22); ctx.stroke();
+            ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(cx, cy + 6, 44, 0, 6.3); ctx.fill();   // médaillon + cadenas
+            ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy + 6, 44, 0, 6.3); ctx.stroke();
+            ctx.strokeStyle = INK; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.arc(cx, cy - 2, 13, Math.PI, 0); ctx.stroke();
+            ctx.fillStyle = INK; ctx.fillRect(cx - 22, cy - 2, 44, 34);
+            ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(cx, cy + 12, 4.5, 0, 6.3); ctx.fill(); ctx.fillRect(cx - 1.8, cy + 12, 3.6, 10);
+            // nom à la machine à écrire
+            const name = d.title.toUpperCase().split('');
+            let fs = 64, sp = 0, widths = [], total = 0;
+            function measure() {
+                ctx.font = 'bold ' + fs + 'px "Courier New", monospace'; sp = fs * 0.18;
+                widths = name.map(function(c) { return ctx.measureText(c).width + sp; });
+                total = widths.reduce(function(a, b) { return a + b; }, 0) - sp;
+            }
+            measure();
+            while (total > w * 0.74 && fs > 30) { fs -= 3; measure(); }
+            ctx.fillStyle = INK; ctx.textAlign = 'left';
+            let x = (w - total) / 2; const by = h * 0.82;
+            for (let i = 0; i < name.length; i++) { ctx.globalAlpha = 0.85 + rnd() * 0.15; ctx.fillText(name[i], x, by + (rnd() - 0.5) * 3); x += widths[i]; }
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = 'rgba(28,24,20,0.6)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo((w - total) / 2, by + 16); ctx.lineTo((w + total) / 2, by + 14); ctx.stroke();
+            ctx.fillStyle = 'rgba(28,24,20,0.6)'; ctx.font = '24px "Courier New", monospace';
+            ctx.fillText('No. ' + d.id, 44, h - 44);
+        });
+        setSRGB(t);
+        t.anisotropy = 4;
+        return t;
+    }
+    function makeMessage(i, d, x, z, rot) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.rotation.y = rot;
+        g.userData.kind = 'msg' + i;
+        cardbox.add(g);
+        const tilt = new THREE.Group();                                    // enveloppe penchée vers le joueur : texte lisible
+        tilt.position.set(0, BT + 0.014, 0);
+        tilt.rotation.x = -0.1;
+        g.add(tilt);
+        const tex = envelopeTex(d);
+        const top = lam(0xffffff, { map: tex, emissive: 0x4a4a4a, emissiveMap: tex });
+        const side = lam(0xe0d6b4);
+        const env = box(0.44, 0.006, 0.22, [side, side, top, side, side, side], 0, 0, 0, tilt);
+        env.rotation.y = Math.PI;                                          // texte à l'endroit vu depuis la porte
+        msgMats[i] = { top: top, side: side };
+    }
+    makeMessage(0, MSGS[0], -0.2, -0.17, 0.1);
+    if (MSGS[1]) makeMessage(1, MSGS[1], 0.2, 0.17, -0.12);
     const mTape = lam(0xb59a62, { transparent: true, opacity: 0.9 });
     const flapMats = { A: lam(0xc8b090, { map: cardTex }), B: lam(0xc8b090, { map: cardTex }) };
     function makeFlap(sign, kind) {
@@ -601,7 +697,7 @@ export function buildFourooms(scene, o) {
         paperMat.map = tex;
         paperMat.needsUpdate = true;
     }, undefined, function() { /* pas d'image : on garde le papier dessiné par défaut */ });
-    rect(4.75, 5.65, 0.05, 1.25);
+    rect(4.95, 5.45, 0.25, 1.05);          // collision réduite : on peut s'approcher et se pencher au-dessus du carton
 
     // ─── ÉTAT (porte + 2 rabats), mémorisé ───────────────────────
     const SAVE_KEY = 'bt_fourooms_' + idx;
@@ -629,6 +725,149 @@ export function buildFourooms(scene, o) {
     rect(0, 0.6, 0.70, ROOM_W / 2 + 0.6);
     rect(-0.15, 0.55, -0.70, 0.70, { active: function() { return doorT < 0.55; } });   // porte fermée = bloque
     rect(0, 1.3, -0.80, -0.52, { active: function() { return doorT >= 0.55; } });      // battant ouvert
+
+    // ─── VISIONNEUSE (petit écran vintage déplaçable, le jeu reste utilisable autour) ───
+    const viewer = (function() {
+        let root = null, panel = null, frame = null, titleEl = null, shown = false, current = -1, dx = 0, dy = 0, gate = null, unlocked = {};
+        function close() {
+            if (!root || !shown) return;
+            shown = false;
+            root.style.display = 'none';
+            if (canvas && canvas.focus) { try { canvas.focus(); } catch (e) {} }
+        }
+        function onKey(e) { if (e.key === 'Escape' && shown) { e.stopPropagation(); close(); } }
+        function build() {
+            const st = document.createElement('style');
+            st.textContent = '@keyframes btOn{0%{opacity:0;transform:scale(.94,.88)}100%{opacity:1;transform:scale(1)}}@keyframes btShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}';
+            document.head.appendChild(st);
+            root = document.createElement('div');
+            root.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;display:none;' +
+                'align-items:center;justify-content:center;pointer-events:none;';
+            panel = document.createElement('div');
+            panel.style.cssText = 'pointer-events:auto;position:relative;box-sizing:border-box;width:min(820px,92vw);height:min(600px,70vh);' +
+                'display:flex;flex-direction:column;padding:10px 14px 14px;border-radius:20px;border:2px solid #6f6140;' +
+                'background:linear-gradient(145deg,#d8cdae,#b9ab86 60%,#a69873);' +
+                'box-shadow:0 10px 40px rgba(0,0,0,0.65),inset 0 2px 3px rgba(255,255,255,0.35),inset 0 -3px 6px rgba(60,45,20,0.45);' +
+                'animation:btOn .28s ease-out;';
+            const head = document.createElement('div');
+            head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:2px 2px 9px;cursor:move;user-select:none;touch-action:none;';
+            const left = document.createElement('div');
+            left.style.cssText = 'display:flex;align-items:center;';
+            const led = document.createElement('span');
+            led.style.cssText = 'width:10px;height:10px;border-radius:50%;background:#c33;box-shadow:0 0 7px #f55;margin-right:10px;';
+            titleEl = document.createElement('span');
+            titleEl.style.cssText = 'font:bold 14px "Courier New",monospace;letter-spacing:1px;color:#3a2e1c;';
+            left.appendChild(led); left.appendChild(titleEl);
+            const btn = document.createElement('button');
+            btn.textContent = '\u2715 CLOSE';
+            btn.style.cssText = 'background:linear-gradient(#8a7a55,#6a5c3c);color:#f0e6c8;border:2px outset #3a2e1c;border-radius:4px;' +
+                'font:bold 13px "Courier New",monospace;padding:5px 12px;cursor:pointer;';
+            btn.addEventListener('click', close);
+            head.appendChild(left); head.appendChild(btn);
+            const screen = document.createElement('div');
+            screen.style.cssText = 'position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;border:3px solid #2a2114;background:#000;' +
+                'box-shadow:inset 0 0 25px rgba(0,0,0,0.6),0 0 0 2px #8a7a58;';
+            frame = document.createElement('iframe');
+            frame.style.cssText = 'width:100%;height:100%;border:0;background:#fff;filter:sepia(0.3) contrast(0.96) brightness(0.97);';
+            frame.addEventListener('load', function() {
+                try { frame.contentWindow.addEventListener('keydown', onKey, true); } catch (e) {}
+            });
+            const fx = document.createElement('div');
+            fx.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;' +
+                'background:repeating-linear-gradient(0deg,rgba(0,0,0,0.07) 0,rgba(0,0,0,0.07) 1px,transparent 1px,transparent 3px),' +
+                'radial-gradient(ellipse at center,transparent 62%,rgba(20,10,0,0.35) 100%);';
+            gate = document.createElement('div');
+            gate.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;' +
+                'background:radial-gradient(ellipse at center,#c9ad82,#a98f66);padding:12px;box-sizing:border-box;overflow:auto;transition:opacity .38s ease;';
+            screen.appendChild(frame); screen.appendChild(gate); screen.appendChild(fx);
+            panel.appendChild(head); panel.appendChild(screen);
+            root.appendChild(panel);
+            // déplacer la fenêtre en tirant la barre du haut
+            head.addEventListener('pointerdown', function(ev) {
+                if (ev.target === btn) return;
+                const sx = ev.clientX - dx, sy = ev.clientY - dy;
+                frame.style.pointerEvents = 'none';
+                function mv(e) { dx = e.clientX - sx; dy = e.clientY - sy; panel.style.left = dx + 'px'; panel.style.top = dy + 'px'; }
+                function up() {
+                    frame.style.pointerEvents = '';
+                    document.removeEventListener('pointermove', mv);
+                    document.removeEventListener('pointerup', up);
+                }
+                document.addEventListener('pointermove', mv);
+                document.addEventListener('pointerup', up);
+                ev.preventDefault();
+            });
+            document.addEventListener('keydown', onKey, true);
+            document.body.appendChild(root);
+        }
+        function showGate(i) {
+            const d = MSGS[i], sec = SECRETS[d.id] || {};
+            const pass = String(d.pass || sec.pass || ''), hint = d.hint || sec.hint || '';
+            while (gate.firstChild) gate.removeChild(gate.firstChild);
+            gate.style.display = 'flex'; gate.style.opacity = '1';
+            const hintEl = document.createElement('div');
+            hintEl.style.cssText = 'font:italic 21px/1.35 Georgia,serif;color:#2a2114;text-align:center;max-width:560px;min-height:58px;margin-bottom:16px;';
+            hint.split(' ').forEach(function(wd, k) {
+                const s = document.createElement('span');
+                s.textContent = wd + '\u00a0';
+                s.style.cssText = 'display:inline-block;opacity:0;transform:translateY(7px);transition:opacity .9s ease,transform .9s ease;transition-delay:' + (0.25 + k * 0.14) + 's;';
+                hintEl.appendChild(s);
+            });
+            const card = document.createElement('div');
+            card.style.cssText = 'background:#f3efe4;border:1px solid #8a7a58;box-shadow:0 6px 18px rgba(40,25,5,.45);padding:20px 30px 22px;width:min(440px,88%);box-sizing:border-box;text-align:center;font-family:"Courier New",monospace;color:#1c1814;';
+            card.innerHTML = '<div style="font-size:13px;opacity:.6;text-align:left">No. ' + d.id + '</div>' +
+                '<svg width="38" height="44" viewBox="0 0 38 44" style="margin:6px 0 4px"><path d="M9 20V13a10 10 0 0 1 20 0v7" fill="none" stroke="#1c1814" stroke-width="4"/><rect x="3" y="20" width="32" height="22" fill="#1c1814"/><circle cx="19" cy="29" r="3.2" fill="#f3efe4"/><rect x="17.5" y="29" width="3" height="8" fill="#f3efe4"/></svg>' +
+                '<div style="font-weight:bold;font-size:26px;letter-spacing:3px;margin-bottom:16px">' + d.title.toUpperCase() + '</div>';
+            const input = document.createElement('input');
+            input.type = 'text'; input.inputMode = 'numeric'; input.maxLength = 4; input.placeholder = '\u2022\u2022\u2022\u2022';
+            input.autocomplete = 'off';
+            input.style.cssText = 'width:150px;text-align:center;font:bold 30px "Courier New",monospace;letter-spacing:12px;padding:4px 0 4px 12px;border:0;border-bottom:2px solid #1c1814;background:transparent;color:#1c1814;outline:none;';
+            const ok = document.createElement('button');
+            ok.textContent = 'OPEN';
+            ok.style.cssText = 'display:block;margin:16px auto 0;background:#1c1814;color:#f3efe4;border:0;border-radius:3px;font:bold 14px "Courier New",monospace;letter-spacing:2px;padding:7px 22px;cursor:pointer;';
+            const msg = document.createElement('div');
+            msg.style.cssText = 'font-size:13px;min-height:18px;margin-top:10px;opacity:.7;';
+            card.appendChild(input); card.appendChild(ok); card.appendChild(msg);
+            gate.appendChild(hintEl); gate.appendChild(card);
+            function tryOpen() {
+                if (input.value === pass) {
+                    unlocked[i] = true;
+                    gate.style.opacity = '0';
+                    setTimeout(function() { if (unlocked[i] && current === -1 || current !== i) { frame.src = d.url; current = i; } gate.style.display = 'none'; try { frame.focus(); } catch (e) {} }, 380);
+                } else {
+                    msg.textContent = 'wrong code'; input.value = '';
+                    card.style.animation = 'none'; void card.offsetWidth; card.style.animation = 'btShake .35s';
+                }
+            }
+            input.addEventListener('input', function() { input.value = input.value.replace(/\D/g, '').slice(0, 4); msg.textContent = ''; });
+            input.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') return; ev.stopPropagation(); if (ev.key === 'Enter') tryOpen(); });
+            input.addEventListener('keyup', function(ev) { ev.stopPropagation(); });
+            ok.addEventListener('click', tryOpen);
+            requestAnimationFrame(function() { requestAnimationFrame(function() {
+                Array.prototype.forEach.call(hintEl.children, function(s) { s.style.opacity = '1'; s.style.transform = 'none'; });
+            }); });
+            setTimeout(function() { try { input.focus(); } catch (e) {} }, 60);
+        }
+        function open(i) {
+            const d = MSGS[i];
+            if (!d) return;
+            if (!root) build();
+            if (document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
+            titleEl.textContent = (d.id + ' \u2014 ' + d.title).toUpperCase();
+            root.style.display = 'flex';
+            panel.style.animation = 'none'; void panel.offsetWidth; panel.style.animation = 'btOn .28s ease-out';
+            shown = true;
+            if (unlocked[i]) {
+                gate.style.display = 'none';
+                if (current !== i) { frame.src = d.url; current = i; }
+                try { frame.focus(); } catch (e) {}
+            } else {
+                if (current !== -1) { frame.src = 'about:blank'; current = -1; }
+                showGate(i);
+            }
+        }
+        return { open: open, close: close, isOpen: function() { return shown; } };
+    })();
 
     // ─── INTERACTIONS (souris et doigt) ──────────────────────────
     const raycaster = new THREE.Raycaster();
@@ -682,6 +921,7 @@ export function buildFourooms(scene, o) {
             else if (kind === 'flapA') state.flapA = state.flapA ? 0 : 1;
             else if (kind === 'flapB') state.flapB = state.flapB ? 0 : 1;
             else if (kind === 'ward') state.ward = state.ward ? 0 : 1;
+            else if (typeof kind === 'string' && kind.indexOf('msg') === 0) { viewer.open(parseInt(kind.slice(3), 10)); return; }
             else return;
             save();
         });
@@ -690,7 +930,8 @@ export function buildFourooms(scene, o) {
     // ─── ANIMATION ───────────────────────────────────────────────
     const DOOR_OPEN = 1.7, FLAP_OPEN = 2.15, WARD_OPEN = 1.9;
     let clock = 0, gate = 0;
-    const HOVER = new THREE.Color(0x2a1c0c), NONE = new THREE.Color(0x000000);
+    const HOVER = new THREE.Color(0x2a1c0c), NONE = new THREE.Color(0x000000), HOVER_MSG = new THREE.Color(0x5a4820),
+        MSG_TOP_BASE = new THREE.Color(0x4a4a4a), MSG_TOP_HOVER = new THREE.Color(0x9a8a60);
 
     function update(dt) {
         dt = Math.min(dt || 0, 0.1);
@@ -709,6 +950,11 @@ export function buildFourooms(scene, o) {
         flapMats.A.emissive.copy(hoverKind === 'flapA' ? HOVER : NONE);
         flapMats.B.emissive.copy(hoverKind === 'flapB' ? HOVER : NONE);
         mWardDoor.emissive.copy(hoverKind === 'ward' ? HOVER : NONE);
+        msgMats.forEach(function(ms, i) {
+            const hv = hoverKind === 'msg' + i;
+            ms.top.emissive.copy(hv ? MSG_TOP_HOVER : MSG_TOP_BASE);
+            ms.side.emissive.copy(hv ? HOVER_MSG : NONE);
+        });
         mWardPanel.emissive.copy(hoverKind === 'ward' ? HOVER : NONE);
 
         // La lampe ne s'allume que si la porte est ouverte ou si on est dedans (pas de lueur à travers le mur)
@@ -731,6 +977,8 @@ export function buildFourooms(scene, o) {
         update: update,
         pick: pick,
         isDoorOpen: function() { return !!state.door; },
+        closeViewer: viewer.close,
+        isViewerOpen: viewer.isOpen,
         isInside: function() {
             const l = camLocal();
             return l.u > 0.15 && l.u < ROOM_D && Math.abs(l.v) < ROOM_W / 2;
