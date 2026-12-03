@@ -535,8 +535,12 @@ export function buildFourooms(scene, o) {
     // Contenu du carton : 2 enveloppes (messages HTML) posées chacune sur une pile de papiers jaunis.
     // Enveloppe 1 sous le rabat A (côté porte), enveloppe 2 sous le rabat B.
     const SECRETS = {
-        '0001': { pass: '1203', hint: "I told you I don't care that you're late" },
-        '0006': { pass: '1709', hint: "you gave me 4 gifts/5 and you never knew Emu's one" }
+        '0001': { pass: '1203', hint: [
+            { w: 'a', t: "Sorry if I was a bit late for wishing you, you not angry?" },
+            { w: 'b', t: "I don't really care." } ] },
+        '0006': { pass: '170905september', hint: [
+            { w: 'b', t: "5 days\u2026 5 gifts!!! One right now and the others each day!!" },
+            { w: 'a', t: "I can't wait to know what did you reserve for me, I'll cherish themm always" } ] }
     };
     const MSGS = o.messages || [
         { id: '0001', title: 'Blue Butterfly', url: 'realitem/0001.html', seal: '#2f5fa8', stripe2: '#c9d9ee', ink: '#1d2f5a', stampBg: '#2f5fa8', motif: 'butterfly' },
@@ -728,7 +732,7 @@ export function buildFourooms(scene, o) {
 
     // ─── VISIONNEUSE (petit écran vintage déplaçable, le jeu reste utilisable autour) ───
     const viewer = (function() {
-        let root = null, panel = null, frame = null, titleEl = null, shown = false, current = -1, dx = 0, dy = 0, gate = null, unlocked = {};
+        let root = null, panel = null, frame = null, titleEl = null, shown = false, current = -1, dx = 0, dy = 0, gate = null, gateFit = null, unlocked = {};
         function close() {
             if (!root || !shown) return;
             shown = false;
@@ -778,7 +782,7 @@ export function buildFourooms(scene, o) {
                 'radial-gradient(ellipse at center,transparent 62%,rgba(20,10,0,0.35) 100%);';
             gate = document.createElement('div');
             gate.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;' +
-                'background:radial-gradient(ellipse at center,#c9ad82,#a98f66);padding:12px;box-sizing:border-box;overflow:auto;transition:opacity .38s ease;';
+                'background:radial-gradient(ellipse at center,#c9ad82,#a98f66);padding:8px;box-sizing:border-box;overflow:hidden;transition:opacity .38s ease;';
             screen.appendChild(frame); screen.appendChild(gate); screen.appendChild(fx);
             panel.appendChild(head); panel.appendChild(screen);
             root.appendChild(panel);
@@ -798,39 +802,64 @@ export function buildFourooms(scene, o) {
                 ev.preventDefault();
             });
             document.addEventListener('keydown', onKey, true);
+            window.addEventListener('resize', function() { if (shown && gateFit) gateFit(); });
             document.body.appendChild(root);
         }
         function showGate(i) {
             const d = MSGS[i], sec = SECRETS[d.id] || {};
-            const pass = String(d.pass || sec.pass || ''), hint = d.hint || sec.hint || '';
+            let pass = String(d.pass || sec.pass || ''), hint = d.hint || sec.hint || [];
+            if (typeof hint === 'string') hint = [{ w: 'a', t: hint }];
             while (gate.firstChild) gate.removeChild(gate.firstChild);
             gate.style.display = 'flex'; gate.style.opacity = '1';
+            const inner = document.createElement('div');
+            inner.style.cssText = 'display:flex;flex-direction:column;align-items:center;width:100%;transform-origin:center center;';
             const hintEl = document.createElement('div');
-            hintEl.style.cssText = 'font:italic 21px/1.35 Georgia,serif;color:#2a2114;text-align:center;max-width:560px;min-height:58px;margin-bottom:16px;';
-            hint.split(' ').forEach(function(wd, k) {
-                const s = document.createElement('span');
-                s.textContent = wd + '\u00a0';
-                s.style.cssText = 'display:inline-block;opacity:0;transform:translateY(7px);transition:opacity .9s ease,transform .9s ease;transition-delay:' + (0.25 + k * 0.14) + 's;';
-                hintEl.appendChild(s);
+            hintEl.style.cssText = 'display:flex;flex-direction:column;gap:7px;width:min(520px,94%);margin-bottom:12px;';
+            let wk = 0;
+            hint.forEach(function(ln) {
+                const me = ln.w === 'b';
+                const bub = document.createElement('div');
+                bub.setAttribute('data-fade', '1');
+                bub.style.cssText = 'max-width:86%;padding:7px 13px;font:16px/1.35 Georgia,serif;color:#201b14;box-shadow:0 1px 3px rgba(40,25,5,.3);opacity:0;transform:translateY(7px);' +
+                    'transition:opacity .7s ease,transform .7s ease;transition-delay:' + (0.15 + wk * 0.14) + 's;' +
+                    (me ? 'align-self:flex-end;background:#dfe6f2;border-radius:14px 4px 14px 14px;' : 'align-self:flex-start;background:#fbf8ef;border-radius:4px 14px 14px 14px;');
+                ln.t.split(' ').forEach(function(wd) {
+                    const sp = document.createElement('span');
+                    sp.textContent = wd + '\u00a0';
+                    sp.setAttribute('data-fade', '1');
+                    sp.style.cssText = 'display:inline-block;opacity:0;transition:opacity .9s ease;transition-delay:' + (0.3 + wk * 0.14) + 's;';
+                    bub.appendChild(sp); wk++;
+                });
+                wk += 5;
+                hintEl.appendChild(bub);
             });
             const card = document.createElement('div');
-            card.style.cssText = 'background:#f3efe4;border:1px solid #8a7a58;box-shadow:0 6px 18px rgba(40,25,5,.45);padding:20px 30px 22px;width:min(440px,88%);box-sizing:border-box;text-align:center;font-family:"Courier New",monospace;color:#1c1814;';
-            card.innerHTML = '<div style="font-size:13px;opacity:.6;text-align:left">No. ' + d.id + '</div>' +
-                '<svg width="38" height="44" viewBox="0 0 38 44" style="margin:6px 0 4px"><path d="M9 20V13a10 10 0 0 1 20 0v7" fill="none" stroke="#1c1814" stroke-width="4"/><rect x="3" y="20" width="32" height="22" fill="#1c1814"/><circle cx="19" cy="29" r="3.2" fill="#f3efe4"/><rect x="17.5" y="29" width="3" height="8" fill="#f3efe4"/></svg>' +
-                '<div style="font-weight:bold;font-size:26px;letter-spacing:3px;margin-bottom:16px">' + d.title.toUpperCase() + '</div>';
+            card.style.cssText = 'background:#f3efe4;border:1px solid #8a7a58;box-shadow:0 6px 18px rgba(40,25,5,.45);padding:12px 20px;width:min(480px,94%);box-sizing:border-box;display:flex;align-items:center;gap:18px;font-family:"Courier New",monospace;color:#1c1814;';
+            card.innerHTML = '<svg width="34" height="40" viewBox="0 0 38 44" style="flex:none"><path d="M9 20V13a10 10 0 0 1 20 0v7" fill="none" stroke="#1c1814" stroke-width="4"/><rect x="3" y="20" width="32" height="22" fill="#1c1814"/><circle cx="19" cy="29" r="3.2" fill="#f3efe4"/><rect x="17.5" y="29" width="3" height="8" fill="#f3efe4"/></svg>' +
+                '<div style="flex:1;min-width:0"><div style="font-size:11px;opacity:.6">No. ' + d.id + '</div>' +
+                '<div style="font-weight:bold;font-size:20px;letter-spacing:2px;margin:1px 0 8px">' + d.title.toUpperCase() + '</div>' +
+                '<div class="btRow" style="display:flex;align-items:center;gap:14px"></div>' +
+                '<div class="btMsg" style="font-size:12px;min-height:15px;margin-top:5px;opacity:.7"></div></div>';
             const input = document.createElement('input');
-            input.type = 'text'; input.inputMode = 'numeric'; input.maxLength = 4; input.placeholder = '\u2022\u2022\u2022\u2022';
-            input.autocomplete = 'off';
-            input.style.cssText = 'width:150px;text-align:center;font:bold 30px "Courier New",monospace;letter-spacing:12px;padding:4px 0 4px 12px;border:0;border-bottom:2px solid #1c1814;background:transparent;color:#1c1814;outline:none;';
+            input.type = 'text'; input.maxLength = 24; input.placeholder = '\u2022\u2022\u2022\u2022\u2022\u2022';
+            input.autocomplete = 'off'; input.spellcheck = false;
+            input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off');
+            input.style.cssText = 'width:220px;text-align:center;font:bold 20px "Courier New",monospace;letter-spacing:2px;padding:2px 0;border:0;border-bottom:2px solid #1c1814;background:transparent;color:#1c1814;outline:none;';
             const ok = document.createElement('button');
             ok.textContent = 'OPEN';
-            ok.style.cssText = 'display:block;margin:16px auto 0;background:#1c1814;color:#f3efe4;border:0;border-radius:3px;font:bold 14px "Courier New",monospace;letter-spacing:2px;padding:7px 22px;cursor:pointer;';
-            const msg = document.createElement('div');
-            msg.style.cssText = 'font-size:13px;min-height:18px;margin-top:10px;opacity:.7;';
-            card.appendChild(input); card.appendChild(ok); card.appendChild(msg);
-            gate.appendChild(hintEl); gate.appendChild(card);
+            ok.style.cssText = 'background:#1c1814;color:#f3efe4;border:0;border-radius:3px;font:bold 13px "Courier New",monospace;letter-spacing:2px;padding:6px 16px;cursor:pointer;';
+            const msg = card.querySelector('.btMsg');
+            card.querySelector('.btRow').appendChild(input); card.querySelector('.btRow').appendChild(ok);
+            inner.appendChild(hintEl); inner.appendChild(card);
+            gate.appendChild(inner);
+            gateFit = function() {                       // tout doit tenir sur un seul écran, sans défilement
+                inner.style.transform = 'none';
+                const avail = gate.clientHeight - 16, need = inner.offsetHeight;
+                if (avail > 0 && need > avail) inner.style.transform = 'scale(' + Math.max(0.5, avail / need) + ')';
+            };
+            requestAnimationFrame(gateFit); setTimeout(gateFit, 350);
             function tryOpen() {
-                if (input.value === pass) {
+                if (input.value.trim().toLowerCase() === pass.toLowerCase()) {
                     unlocked[i] = true;
                     gate.style.opacity = '0';
                     setTimeout(function() { if (unlocked[i] && current === -1 || current !== i) { frame.src = d.url; current = i; } gate.style.display = 'none'; try { frame.focus(); } catch (e) {} }, 380);
@@ -839,12 +868,12 @@ export function buildFourooms(scene, o) {
                     card.style.animation = 'none'; void card.offsetWidth; card.style.animation = 'btShake .35s';
                 }
             }
-            input.addEventListener('input', function() { input.value = input.value.replace(/\D/g, '').slice(0, 4); msg.textContent = ''; });
+            input.addEventListener('input', function() { input.value = input.value.replace(/\s/g, '').slice(0, 24); msg.textContent = ''; });
             input.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') return; ev.stopPropagation(); if (ev.key === 'Enter') tryOpen(); });
             input.addEventListener('keyup', function(ev) { ev.stopPropagation(); });
             ok.addEventListener('click', tryOpen);
             requestAnimationFrame(function() { requestAnimationFrame(function() {
-                Array.prototype.forEach.call(hintEl.children, function(s) { s.style.opacity = '1'; s.style.transform = 'none'; });
+                Array.prototype.forEach.call(hintEl.querySelectorAll('[data-fade]'), function(s) { s.style.opacity = '1'; s.style.transform = 'none'; });
             }); });
             setTimeout(function() { try { input.focus(); } catch (e) {} }, 60);
         }
