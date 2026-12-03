@@ -2268,12 +2268,14 @@ const Dialogue = (function () {
 .bt-reply button:hover{background:rgba(255,255,255,.18)}
 .bt-reply .h{font-size:12px;color:var(--bt-accent);text-shadow:0 1px 2px #000;margin:5px 0 0 4px;min-height:0}
 .bt-reply .h:empty{display:none}
-.bt-top{position:fixed;left:0;right:0;top:0;z-index:226;display:none;justify-content:center;padding:max(10px,env(safe-area-inset-top,0px)) 12px 0;font-family:'Press Start 2P',monospace;pointer-events:none}
-.bt-top.on{display:flex}
-.bt-top-box{pointer-events:auto;width:min(760px,100%);background:#050505;border:4px solid #f2f2f2;padding:12px 14px 10px;color:#f2f2f2;box-shadow:0 0 0 4px #000;box-sizing:border-box}
-.bt-top-text{font-size:clamp(10px,2.4vw,14px);line-height:1.9;max-height:26vh;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word}
+.bt-top{position:fixed;left:50%;top:0;transform:translate(-50%,-100%);z-index:226;display:none;width:min(560px,92vw);box-sizing:border-box;background:#050505;border:4px solid #f2f2f2;box-shadow:0 0 0 4px #000;padding:12px 14px 10px;color:#f2f2f2;font-family:'Press Start 2P',monospace}
+.bt-top.on{display:block}
+.bt-top.fixed{top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%)}
+.bt-top-arrow{position:absolute;left:50%;bottom:-13px;width:14px;height:14px;margin-left:-7px;background:#050505;border-right:4px solid #f2f2f2;border-bottom:4px solid #f2f2f2;transform:rotate(45deg)}
+.bt-top.fixed .bt-top-arrow{display:none}
+.bt-top-text{font-size:clamp(10px,2.4vw,14px);line-height:1.9;max-height:22vh;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word}
 .bt-top-text:empty{display:none}
-.bt-top-hint{font-size:8px;line-height:1.6;color:#9a9a9a;margin-top:6px;min-height:0}
+.bt-top-hint{font-size:8px;line-height:1.6;color:#9a9a9a;margin-top:6px}
 .bt-top-hint:empty{display:none}
 .bt-top-row{display:flex;gap:8px;margin-top:8px}
 .bt-top-in{flex:1;min-width:0;background:#000;border:2px solid #777;color:#f2f2f2;font-family:inherit;font-size:clamp(9px,2.2vw,12px);padding:9px;outline:0}
@@ -2524,9 +2526,9 @@ const Dialogue = (function () {
         }
         const root = document.createElement('div');
         root.className = 'bt-top';
-        root.innerHTML = '<div class="bt-top-box"><div class="bt-top-text"></div><div class="bt-top-hint"></div><div class="bt-top-row"><input class="bt-top-in" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Say something..."><button type="button" class="bt-top-btn s">SEND</button><button type="button" class="bt-top-btn x" aria-label="Close">X</button></div></div>';
+        root.innerHTML = '<div class="bt-top-text"></div><div class="bt-top-hint"></div><div class="bt-top-row"><input class="bt-top-in" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Say something..."><button type="button" class="bt-top-btn s">SEND</button><button type="button" class="bt-top-btn x" aria-label="Close">X</button></div><div class="bt-top-arrow"></div>';
         document.body.appendChild(root);
-        top = { root: root, txt: root.querySelector('.bt-top-text'), hint: root.querySelector('.bt-top-hint'), input: root.querySelector('.bt-top-in'), typing: null, hideT: 0, dotsT: 0, thinking: false, on: false };
+        top = { root: root, arrow: root.querySelector('.bt-top-arrow'), txt: root.querySelector('.bt-top-text'), hint: root.querySelector('.bt-top-hint'), input: root.querySelector('.bt-top-in'), typing: null, hideT: 0, dotsT: 0, thinking: false, on: false };
         root.addEventListener('keydown', function (e) {
             e.stopPropagation();                                            // les touches tapées ici ne font pas marcher le joueur
             if (e.key === 'Enter') { e.preventDefault(); topSend(); }
@@ -2538,6 +2540,22 @@ const Dialogue = (function () {
         root.querySelector('.s').addEventListener('click', topSend);
         root.querySelector('.x').addEventListener('click', topHide);
         return top;
+    }
+    function topPlace(b) {                                                 // appelé à chaque image par place() : la bulle suit sa tête
+        const t = top; if (!t || !t.on) return;
+        const W = window.innerWidth;
+        if (b.onScreen && isFinite(b.hx) && isFinite(b.hy)) {
+            t.root.classList.remove('fixed');
+            const w = t.root.offsetWidth, h = t.root.offsetHeight;
+            const left = Math.round(Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, b.hx)));
+            t.root.style.left = left + 'px';
+            t.root.style.top = Math.round(Math.max(h + 14, b.hy - 16)) + 'px';
+            t.root.style.transform = 'translate(-50%,-100%)';
+            t.arrow.style.left = Math.round(Math.max(24, Math.min(w - 24, b.hx - left + w / 2))) + 'px';
+        } else {                                                           // elle est assez près pour t'entendre mais sa tête n'est pas à l'écran : en haut, sans flèche
+            t.root.classList.add('fixed');
+            t.root.style.left = '50%'; t.root.style.top = ''; t.root.style.transform = '';
+        }
     }
     function topStopDots() { if (!top) return; if (top.dotsT) { clearInterval(top.dotsT); top.dotsT = 0; } if (top.thinking) { top.thinking = false; if (!top.typing) top.txt.textContent = ''; } }
     function topIdle() {
@@ -2661,6 +2679,7 @@ const Dialogue = (function () {
             if (id === 'evelyn' && top && top.on && !vis && Date.now() - b.lastSeen > 6000) topHide();      // tu t'es éloigné / tu as changé de pièce
             b.dist = dist != null ? dist : 999;
             b.near = !!(vis && b.dist <= TALK_RANGE);
+            if (id === 'evelyn') { b.onScreen = !!visible; b.hx = x; b.hy = y; if (top && top.on) topPlace(b); }
             if (vis && b.pending) { const p = b.pending; b.pending = null; if (Date.now() - p.at < PENDING_MS) Dialogue.say(id, p.name, p.text, p.ms, { toPlayer: p.toPlayer }); }
             if (!b.shown || !vis) { if (b.el.style.display !== 'none') b.el.style.display = 'none'; return; }
             if (b.el.style.display !== 'block') b.el.style.display = 'block';

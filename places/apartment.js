@@ -6,6 +6,8 @@ import { buildGroundFloor } from './rdc.js';
 import { registerBuilding } from './building-feature.js';
 import { createWindowView } from './portail.js';
 import { buildBedroom, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './bedroom.js';
+import { buildBathroom } from './bathroom.js';
+import { buildFourooms } from './fourooms.js';
 import './dreambedroom.js';   // le rêve (window.BadTherapistDream), appelé quand le joueur s'endort
 
 // ==========================================
@@ -49,7 +51,7 @@ export function buildWorld(scene, opts) {
     addBedroomColliders(physics);
 
     // ─── COULOIR + ASCENSEUR + REZ-DE-CHAUSSÉE ──────────────────────
-    const corridor = buildCorridor(scene, { wallH: WALL_H, nearZ: 0, farWall: false, physics: physics, level: 6 });
+    const corridor = buildCorridor(scene, { wallH: WALL_H, nearZ: 0, farWall: false, physics: physics, level: 6, skipDoors: [-2.5, -7.5] });
     const ELEV_Z = -26;   // mur du fond du couloir (nearZ - longueur du couloir)
 
     const elevator = buildElevator(scene, {
@@ -64,6 +66,13 @@ export function buildWorld(scene, opts) {
         enabledFloors: [0, 6]       // pour le moment : RDC et l'étage actuel
     });
     elevator.addLanding({ level: 6, width: 5, wallH: WALL_H, wallMaterial: corridor.wallMaterial });
+
+    // Salle de bain : porte de droite du couloir
+    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -15.5, level: 6 });
+
+    // Chambre dreamcore (fourooms.js) : porte de gauche tout au fond du couloir (z local -7.5, doorIndex 0).
+    // Elle se cale toute seule sur le trou du mur grâce à corridor.root.
+    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 0, level: 6 });
 
     // ─── LA RUE (copie réelle de immeuble.js, placée à l'écart) ──────
     // L'entrée de l'immeuble est alignée sur la porte du hall : même z, décalage en x seulement.
@@ -178,7 +187,9 @@ export function buildWorld(scene, opts) {
             for (let i = 0; i < physics.colliders.length; i++) {
                 const c = physics.colliders[i];
                 if (c.level !== undefined && c.level !== physics.level) continue;
-                if (c.active && !c.active()) continue;
+                // active peut être une fonction (porte dynamique) ou un booléen : on accepte les deux
+                const act = c.active;
+                if (typeof act === 'function' ? !act() : act === false) continue;
                 const cx = Math.max(c.x0, Math.min(c.x1, px));
                 const cz = Math.max(c.z0, Math.min(c.z1, pz));
                 const dx = px - cx, dz = pz - cz;
@@ -205,6 +216,13 @@ export function buildWorld(scene, opts) {
 
     // Collisions + hauteur du joueur (appelé à chaque frame)
     function updatePlayerPhysics(dt) {
+        // Assis dans la baignoire : la salle de bain tient la caméra, pas de collisions ni de hauteur d'étage
+        if (bath.isSitting()) {
+            bath.holdSeat();
+            lastX = camera.position.x; lastZ = camera.position.z;
+            smoothY = camera.position.y; snapY = false;
+            return;
+        }
         const x1 = camera.position.x, z1 = camera.position.z;
         if (lastX === null) { lastX = x1; lastZ = z1; }
 
@@ -245,6 +263,14 @@ export function buildWorld(scene, opts) {
         camera.position.x = px;
         camera.position.z = pz;
         lastX = px; lastZ = pz;
+
+        // Dans le lycée (escaliers, ascenseur, étages) c'est highschool.js qui fixe la hauteur du joueur : on ne la remet pas au niveau du sol,
+        // sinon on retombe en bas à chaque image et on ne peut jamais monter.
+        if (playerLevel === 0 && px > 100 && street.schoolControlsHeight && street.schoolControlsHeight()) {
+            smoothY = camera.position.y; snapY = true;
+            if (snow) snow.setBaseY(camera.position.y - 1.7);
+            return;
+        }
 
         // Hauteur : dans la cabine on suit la cabine, sinon on suit l'étage
         const insideNow = elevator.isInsideCab(px, pz);
@@ -394,6 +420,8 @@ export function buildWorld(scene, opts) {
             street.update(dt, time);
             street.setEntrance(rdc.door.amount());
             corridor.update(dt, time);
+            bath.update(dt);
+            fourooms.update(dt, time);
             rdc.update(dt, time, playerLevel === 0 && camera.position.x < 100);
             // La vue de la fenêtre n'est utile qu'à l'étage de la chambre
             if (playerLevel === FLOOR_NUMBER && !(elevator.isInsideCab(camera.position.x, camera.position.z) && elevator.state.moving)) {

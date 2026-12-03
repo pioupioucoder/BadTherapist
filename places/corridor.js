@@ -159,9 +159,27 @@ export function buildCorridor(parent, opts) {
   plinthSide(-HALL_W / 2 + 0.06, doorZsLeft);
   plinthSide(HALL_W / 2 - 0.06, doorZsRight);
 
-  // Murs latéraux
-  plane(HALL_LEN, WALL_H, mWall, -HALL_W / 2, WALL_H / 2, 0, 0, Math.PI / 2);
-  plane(HALL_LEN, WALL_H, mWall, HALL_W / 2, WALL_H / 2, 0, 0, -Math.PI / 2);
+  // Murs latéraux : on y perce un vrai passage là où une pièce a sa porte interactive (skipDoors)
+  //   skipDoors: [-2.5] -> salle de bain (mur droit) ; skipDoors: [-2.5, -7.5] -> + pièce de fourooms.js (mur gauche)
+  const GAP_W = 1.25, GAP_H = 2.35;
+  const gapsRight = (opts.skipDoors || []).filter(function(z) { return doorZsRight.indexOf(z) !== -1; })
+    .sort(function(a, b) { return a - b; });
+  const gapsLeft = (opts.skipDoors || []).filter(function(z) { return doorZsLeft.indexOf(z) !== -1; })
+    .sort(function(a, b) { return a - b; });
+  function sideWall(x, ry, gaps) {
+    let start = -HALL_LEN / 2;
+    function seg(a, b) {
+      if (b - a > 0.05) plane(b - a, WALL_H, mWall, x, WALL_H / 2, (a + b) / 2, 0, ry);
+    }
+    gaps.forEach(function(gz) {
+      seg(start, gz - GAP_W / 2);
+      plane(GAP_W, WALL_H - GAP_H, mWall, x, GAP_H + (WALL_H - GAP_H) / 2, gz, 0, ry);   // linteau
+      start = gz + GAP_W / 2;
+    });
+    seg(start, HALL_LEN / 2);
+  }
+  sideWall(-HALL_W / 2, Math.PI / 2, gapsLeft);
+  sideWall(HALL_W / 2, -Math.PI / 2, gapsRight);
 
   // Mur proche (côté porte) : seulement si demandé (mode autonome).
   // Dans la chambre, c'est le mur de la chambre qui sert de mur proche.
@@ -232,7 +250,11 @@ export function buildCorridor(parent, opts) {
     { z: 2.5,  facingRight: false, color: 0x5a5a3a },
     { z: 7.5,  facingRight: true,  color: 0x7a4a4a }
   ];
+  // opts.skipDoors = [-2.5] : ne dessine pas la porte décorative à ces z
+  // (la salle de bain construit sa propre porte interactive à cet endroit)
+  const skip = opts.skipDoors || [];
   doorPositions.forEach(function(d) {
+    if (skip.indexOf(d.z) !== -1) return;
     makeDoor(d.z, d.facingRight, d.color);
   });
 
@@ -360,8 +382,18 @@ export function buildCorridor(parent, opts) {
     const lvl = (opts.level === undefined) ? 6 : opts.level;
     const zN = opts.nearZ || 0;
     const zF = zN - HALL_LEN;
-    opts.physics.add({ x0: -HALL_W / 2 - 0.6, x1: -HALL_W / 2, z0: zF - 0.6, z1: zN, level: lvl });
-    opts.physics.add({ x0: HALL_W / 2, x1: HALL_W / 2 + 0.6, z0: zF - 0.6, z1: zN, level: lvl });
+    // colliders latéraux découpés aux passages (z monde = z local + z du groupe)
+    function collSide(x0, x1, gaps) {
+      let cz0 = zF - 0.6;
+      gaps.forEach(function(gz) {
+        const wz = root.position.z + gz;
+        opts.physics.add({ x0: x0, x1: x1, z0: cz0, z1: wz - GAP_W / 2, level: lvl });
+        cz0 = wz + GAP_W / 2;
+      });
+      opts.physics.add({ x0: x0, x1: x1, z0: cz0, z1: zN, level: lvl });
+    }
+    collSide(-HALL_W / 2 - 0.6, -HALL_W / 2, gapsLeft);
+    collSide(HALL_W / 2, HALL_W / 2 + 0.6, gapsRight);
   }
 
   // ==========================================

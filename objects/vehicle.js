@@ -57,6 +57,25 @@ function obbDist(fp, px, pz) {                            // distance du point a
     const dx = px - fp.x, dz = pz - fp.z, a = dx * fx + dz * fz, b = dx * rx + dz * rz;
     return Math.hypot(Math.max(0, Math.abs(a) - fp.hl), Math.max(0, Math.abs(b) - fp.hw));
 }
+// MÉMOIRE DES POSITIONS : un véhicule arrêté retient où il est (bt_player_state.misc.pose_<clé>) et y revient au rechargement du jeu.
+function savedPose(key) {
+    try { const st = window.BadTherapist && window.BadTherapist.store; const p = st ? st.get('pose_' + key, null) : null; if (p && Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.h)) return p; } catch (e) { /* rien */ }
+    return null;
+}
+function rememberPose(key, get) {
+    let last = null;
+    const save = function () {
+        try {
+            const q = get(); if (!q || !q.parked) return;                                       // on ne retient que les positions arrêtées
+            if (last && Math.abs(q.x - last.x) < 0.2 && Math.abs(q.z - last.z) < 0.2 && Math.abs(q.h - last.h) < 0.05) return;
+            last = { x: q.x, z: q.z, h: q.h };
+            const st = window.BadTherapist && window.BadTherapist.store;
+            if (st) st.set('pose_' + key, { x: +q.x.toFixed(2), z: +q.z.toFixed(2), h: +q.h.toFixed(3) });
+        } catch (e) { /* rien */ }
+    };
+    setInterval(save, 2000);
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', save);
+}
 function registerVehicle(v, o) {
     const origin = (o && o.origin) || { x: 0, y: 0, z: 0 };
     for (let i = _reg.length - 1; i >= 0; i--) if (_reg[i].v.id === v.id) _reg.splice(i, 1);     // recréé (changement de lieu)
@@ -126,6 +145,7 @@ export const FUEL_TYPES = {
 // 6000 m = quelques allers-retours. Monte-le si c'est trop court, baisse-le si tu veux plus de pannes.
 export const RANGE_METERS = 6000;
 
+const NPC_TYPES = { taxi: 1, bus: 1, police: 1 };      // types dont le conducteur est un PNJ (voir l'entretien automatique dans createTank)
 export function createTank(o) {
     o = o || {};
     const base = FUEL_TYPES[o.type] || FUEL_TYPES.car;
@@ -164,9 +184,31 @@ export function createTank(o) {
         get empty() { return t.level <= 0.001; },
         get fraction() { return t.level / t.cap; },
         get low() { return t.level < t.cap * 0.15; },
-        consume: function (meters) { t.level = Math.max(0, t.level - Math.abs(meters) * t.perMeter); return t.level; },
+        lastUse: 0,
+        consume: function (meters) { if (Math.abs(meters) > 0.002) t.lastUse = Date.now(); t.level = Math.max(0, t.level - Math.abs(meters) * t.perMeter); return t.level; },
         add: function (liters) { t.level = Math.min(t.cap, t.level + liters); return t.level; }
     };
+    // ENTRETIEN AUTOMATIQUE : tout véhicule conduit par un PNJ (taxi, bus, police, et les futurs : ajoute son type dans NPC_TYPES) gère seul son essence.
+    // À l'arrêt avec moins de 30 % : il verse un bidon de son coffre (au bout de 4 s) ; s'il n'en a plus, il « part en acheter » (25 s) puis en revient avec des bidons.
+    // Ça marche pour n'importe quel conducteur, il n'y a rien à écrire dans les fichiers des PNJ.
+    if (NPC_TYPES[o.type] && o.npc !== false) {
+        let wait = 0;
+        setInterval(function () {
+            if (Date.now() - t.lastUse < 4000 || t.level >= t.cap * 0.3) { wait = 0; return; }
+            wait++;
+            if (t.cans > 0) {
+                if (wait >= 4) {
+                    wait = 0; t.cans--; t.level = Math.min(t.cap, t.level + CAN_LITERS);
+                    try { window.dispatchEvent(new CustomEvent('bt-refuel', { detail: { vehicle: o.type, liters: CAN_LITERS, by: 'driver' } })); } catch (e) { /* ignore */ }
+                }
+                return;
+            }
+            if (wait >= 25) {
+                wait = 0; const n = Math.max(1, Math.ceil((t.cap * 0.7 - t.level) / CAN_LITERS)); t.restock(n);
+                try { window.dispatchEvent(new CustomEvent('bt-vehicle-restock', { detail: { vehicle: o.type, cans: n + 1 } })); } catch (e) { /* ignore */ }
+            }
+        }, 1000);
+    }
     if (o.key) {                                           // sauvegarde toutes les 2 s si le niveau a bougé
         let last = t.level, lastC = t.cans;
         setInterval(function () {
@@ -496,9 +538,11 @@ const _truck = (function () {
     // ÉTAT
     // ==========================================
 
-    let x = o.x || 0, z = o.z || 0, heading = o.heading || 0;
+    const _sp = o.remember === false ? null : savedPose('truck');                         // le camion reste là où tu l'as laissé
+    let x = _sp ? _sp.x : (o.x || 0), z = _sp ? _sp.z : (o.z || 0), heading = _sp ? _sp.h : (o.heading || 0);
     let speed = 0, steerCur = 0;
     let pitch = 0, roll = 0, bodyY = groundH(x, z);
+    rememberPose('truck', function () { return { x: x, z: z, h: heading, parked: Math.abs(speed) < 0.3 }; });
     let wheelRot = 0;
     let driving = false;
     let actionShown = false;

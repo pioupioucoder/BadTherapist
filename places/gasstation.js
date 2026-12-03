@@ -24,7 +24,9 @@ export const GAS_CONFIG = {
     creditLimit: 30,            // Lou laisse le joueur descendre jusqu'à -30 (dette) ; au-delà : « no more credit »
     jerryLiters: CAN_LITERS,    // un bidon = 20 L (valeur de objects/vehicle.js : CAN_LITERS)
     jerryPrice: 22,             // bidon + 20 L (le litre à la pompe coûte 1 : le bidon coûte un peu plus, c'est la commodité)
-    ownBody: true,              // Lou est dessiné par ce fichier (corps détaillé animé) ; false = corps générique (avatar-body.js)
+    ownBody: false,             // true = Lou est dessiné par CE fichier (corps détaillé) ; false = corps générique de npcs/bodies.js (par défaut tant que bodies.js n'est pas adapté)
+    fuelOnly: true,             // pour l'instant le magasin de Lou ne vend QUE l'essence (le bidon) ; false = tout le catalogue (nourriture, voiture...)
+    unlimitedCredit: true,      // TEMPORAIRE : on peut toujours acheter, même sans argent (la dette n'a pas de limite). Le mode admin a toujours ce droit.
     bedQuality: 0.9,            // qualité du sommeil dans le lit de Lou (1 = lit normal)
     tankStock: 4000,            // litres en cuve
     flowLitersPerSec: 3,        // vitesse de la pompe
@@ -58,7 +60,7 @@ function fmt(n) { return String(Math.ceil(n - 1e-9)); }          // l'argent du 
 
 // Catalogue lisible par society.js : window.BadTherapistGas.catalog
 export const GAS_CATALOG = [];
-RAYON_ORDER.forEach(function (k) { RAYONS[k].items.forEach(function (it) { GAS_CATALOG.push({ id: slug(it[0]), name: it[0], price: it[1], rayon: k }); }); });
+if (!GAS_CONFIG.fuelOnly) RAYON_ORDER.forEach(function (k) { RAYONS[k].items.forEach(function (it) { GAS_CATALOG.push({ id: slug(it[0]), name: it[0], price: it[1], rayon: k }); }); });
 // le bidon plein est un OBJET d'inventaire (world_base.html : « jerrycan »)
 GAS_CATALOG.push({ id: 'jerrycan', name: 'jerrycan ' + GAS_CONFIG.jerryLiters + ' L, filled', price: GAS_CONFIG.jerryPrice, rayon: 'cans', liters: GAS_CONFIG.jerryLiters, item: 'jerrycan' });
 
@@ -68,6 +70,8 @@ const FALLBACK = { pump: ['How many liters?'], greet: ['Welcome.'], bell: ['Comi
     confirm: ['That’s {total}. You sure?'], thanks: ['That’ll be {total}. Thanks.'], declined: ['Suit yourself.'], noCredit: ['No more credit.'], invFull: ['Your hands are full.'], fillOffer: ['Fill it for {total}?'],
     filled: ['Filled. {total}.'], noEmpty: ['You have no empty can.'], pumpBroke: ['No cash, no fuel.'], full: ['It’s already full.'], canTip: ['Careful with it.'],
     greetBroke: ['Pockets empty?'], greetDebt: ['You still owe me.'], greetCan: ['Nice, a can.'], greetEmpty: ['I can fill that.'], greetLow: ['Thirsty engine.'] };
+function isAdmin() { try { return !!(window.BadTherapistSave && window.BadTherapistSave.activeProfile && window.BadTherapistSave.activeProfile() === 'admin'); } catch (e) { return false; } }
+function creditLimit() { return GAS_CONFIG.unlimitedCredit || isAdmin() ? 1e9 : GAS_CONFIG.creditLimit; }       // admin = toujours le droit d'acheter
 function lines(kind) { return (SV[kind] && SV[kind].length ? SV[kind] : FALLBACK[kind]) || ['...']; }
 const LINES = { get car() { return lines('pump'); }, get welcome() { return lines('greet'); }, get bell() { return lines('bell'); }, get engine() { return lines('engine'); }, get never() { return lines('never'); } };
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -522,7 +526,7 @@ export function buildGasStation(scene, env) {
     function charge(buyer, total, why, limit) {
         if (buyer === 'player') {
             const m = typeof window !== 'undefined' && window.BadTherapist ? window.BadTherapist.money : null;
-            if (m) return m.charge ? m.charge(total, why, limit == null ? cfg.creditLimit : limit) : m.spend(total, why);
+            if (m) return m.charge ? m.charge(total, why, limit == null ? creditLimit() : limit) : m.spend(total, why);
         }
         try { return host.charge ? host.charge(buyer, total, why) : true; } catch (e) { return true; }
     }
@@ -622,7 +626,7 @@ export function buildGasStation(scene, env) {
         const v = vehMap[c.id]; if (!v) return finishCust();
         c.liters = Math.min(Math.floor(c.liters || 0), Math.floor(freeOf(v)), Math.floor(ledger.fuelStock));
         if (c.liters <= 0) { say(pick(LINES.never)); return finishCust(); }
-        c.step = 'toPump'; c.done = 0; c.price = cfg.fuelPerLiter; if (v.isPlayer) c.liters = Math.min(c.liters, Math.max(0, Math.floor((pMoney() + cfg.creditLimit) / c.price)));
+        c.step = 'toPump'; c.done = 0; c.price = cfg.fuelPerLiter; if (v.isPlayer) c.liters = Math.min(c.liters, Math.max(0, Math.floor((pMoney() + creditLimit()) / c.price)));
         const ps = pumpStand(c.pump), pw = pumpsW[c.pump];
         goDirect(ps.x, ps.z, Math.atan2(pw.x - ps.x, pw.z - ps.z), function () {
             c.step = 'take'; drawPump(c.pump, '0.00', '0.00', fmt(c.price) + ' / L'); click(0.6);
@@ -836,7 +840,7 @@ export function buildGasStation(scene, env) {
     function openOrder(c) {
         const u = ensureUI(); if (!u) { c.liters = cfg.defaultTank; c.chosen = true; return; }
         exitLock(); pendingOrder = c; u.mode = 'order';
-        const price = cfg.fuelPerLiter, money = pMoney(), can = Math.floor((money + cfg.creditLimit) / price + 1e-9);
+        const price = cfg.fuelPerLiter, money = pMoney(), can = Math.floor((money + creditLimit()) / price + 1e-9);
         if (can < 1) {                                         // plus de quoi payer, même à crédit
             c.liters = 0; c.chosen = true; c.noSay = true; say(sline('pumpBroke'), 4200); closePanel(); return;
         }
@@ -874,7 +878,7 @@ export function buildGasStation(scene, env) {
     function cartTotal() { let t = 0; GAS_CATALOG.forEach(function (i) { t += (cart[i.id] || 0) * i.price; }); return t; }
     function cartLines() { return GAS_CATALOG.filter(function (i) { return cart[i.id] > 0; }).map(function (i) { return { id: i.id, name: i.name, qty: cart[i.id], price: i.price, item: i.item, liters: i.liters }; }); }
     function renderShop() {
-        let h = head(panelLine, 'Your money: ' + pMoney() + ' · credit up to ' + cfg.creditLimit);
+        let h = head(panelLine, 'Your money: ' + pMoney() + (creditLimit() < 1e8 ? ' · credit up to ' + creditLimit() : ''));
         RAYON_ORDER.forEach(function (rk) {
             const items = GAS_CATALOG.filter(function (i) { return i.rayon === rk; }); if (!items.length) return;
             h += '<div class="bt-gas-r">' + RAYONS[rk].label + '</div><div class="bt-grid">';
@@ -924,7 +928,7 @@ export function buildGasStation(scene, env) {
         const a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), l = b.getAttribute('data-l');
         if (ui.mode === 'order') {
             const c = pendingOrder; if (!c) return;
-            const can = Math.floor((pMoney() + cfg.creditLimit) / cfg.fuelPerLiter + 1e-9);
+            const can = Math.floor((pMoney() + creditLimit()) / cfg.fuelPerLiter + 1e-9);
             if (l) { c.liters = l === 'full' ? Math.min(fullAmount(vehMap[c.id]), can) : Math.min(+l, can); c.chosen = true; closePanel(); }
             else if (a === 'ok') { const inp = ui.panel.querySelector('input'); const n = Math.floor(+(inp && inp.value)); if (n > 0) { c.liters = Math.min(n, 200, can); c.chosen = true; closePanel(); } }
             else if (a === 'no') { c.liters = 0; c.chosen = true; closePanel(); }
@@ -1023,6 +1027,13 @@ export function buildGasStation(scene, env) {
         const locks = typeof window !== 'undefined' ? window.BTLocks : null;
         if (locks) { if (bed.isSleeping()) { locks.add('gasbed'); if (ui && ui.mode) closePanel(); } else locks.delete('gasbed'); }
     }
+
+    // les conducteurs PNJ qui « vont acheter des bidons » (voir createTank dans objects/vehicle.js) achètent chez Lou : ça entre dans sa caisse et son stock
+    if (typeof window !== 'undefined') window.addEventListener('bt-vehicle-restock', function (e) {
+        const n = (e.detail && e.detail.cans) || 0; if (!n) return;
+        const total = n * cfg.jerryPrice; ledger.till += total; ledger.fuelStock -= n * cfg.jerryLiters;
+        emit({ kind: 'shop', buyer: (e.detail && e.detail.vehicle) || 'npc', lines: [{ id: 'jerrycan', name: 'jerrycan', qty: n, price: cfg.jerryPrice }], total: total, paid: true });
+    });
 
     // ==========================================
     // LE CORPS DE LOU (modèle détaillé, animé) : visage dessiné, casquette, cheveux, chemise + tablier avec badge, bras à coude, jambes à genou, bottes.

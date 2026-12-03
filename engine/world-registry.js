@@ -103,6 +103,7 @@ export function createRegistry() {
         if (Array.isArray(s.known)) actor.known = s.known.slice();
         if (Array.isArray(s.contacts)) actor.contacts = s.contacts.slice();
         if (Array.isArray(s.memory)) actor.memory = s.memory.slice(-12);
+        if (s.travel && typeof s.travel === 'object' && s.travel.toId) actor.savedTravel = s.travel;   // elle était EN MARCHE à la fermeture : society.js reprend son trajet là où il en était
         actors[a.id] = actor;
         R.emit('actor', actor);
         return actor;
@@ -167,14 +168,19 @@ export function createRegistry() {
 
     // ─── Sauvegarde ───
     // Écrit TOUT DE SUITE (appelé aussi quand on ferme / quitte la page : avant, un changement de lieu des 0,4 dernières secondes se perdait).
-    // En plein trajet : si elle a fait plus de la moitié du chemin on la sauve à l'ARRIVÉE, sinon au DÉPART (elle ne revient pas en arrière).
+    // En plein trajet : on sauve le TRAJET lui-même (départ, arrivée, coordonnées, temps déjà écoulé) : au rechargement elle reprend sa marche
+    // exactement là où elle était. (Seuls les trajets en taxi, où elle est passagère, gardent l'ancienne règle : plus de la moitié -> arrivée, sinon départ.)
     R.flush = function () {
         clearTimeout(saveTimer);
         const out = { actors: {} };
+        const now = Date.now();
         R.actors().forEach(function (a) {
             const tr = a.travel;
-            const loc = (tr && tr.toId && Date.now() > tr.t0 + (tr.t1 - tr.t0) / 2) ? tr.toId : a.loc;
-            out.actors[a.id] = { loc: loc, home: a.home, job: a.job, known: a.known, contacts: a.contacts, memory: a.memory.slice(-12) };
+            const resumable = !!(tr && tr.toId && !a.ride && tr.t1 > tr.t0);
+            const loc = (tr && tr.toId && !resumable && now > tr.t0 + (tr.t1 - tr.t0) / 2) ? tr.toId : a.loc;
+            const o = { loc: loc, home: a.home, job: a.job, known: a.known, contacts: a.contacts, memory: a.memory.slice(-12) };
+            if (resumable) o.travel = { fromId: tr.fromId || a.loc, toId: tr.toId, fx: tr.fx, fz: tr.fz, tx: tr.tx, tz: tr.tz, mode: tr.mode, vis: tr.vis !== false, elapsed: Math.max(0, now - tr.t0), total: tr.t1 - tr.t0 };
+            out.actors[a.id] = o;
         });
         lsSet(SAVE_KEY, out);
     };
@@ -182,6 +188,7 @@ export function createRegistry() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(R.flush, 400);
     };
+    setInterval(function () { if (R.actors().some(function (a) { return a.travel; })) R.flush(); }, 5000);
     if (typeof window !== 'undefined') {
         window.addEventListener('pagehide', function () { R.flush(); });
         document.addEventListener('visibilitychange', function () { if (document.hidden) R.flush(); });

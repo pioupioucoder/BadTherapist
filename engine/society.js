@@ -152,6 +152,31 @@ function create() {
         });
     }
 
+    // Reprise d'un trajet sauvegardé : elle était en marche quand le jeu s'est fermé, elle repart du point EXACT où elle était
+    // (le temps déjà écoulé est conservé ; le temps où le jeu était fermé ne compte pas).
+    function resumeTravel(actor, s) {
+        if (!s || !s.toId || !R.place(s.toId)) return false;
+        const from = (s.fromId && R.place(s.fromId)) ? s.fromId : actor.loc;
+        const total = Math.max(1000, Number(s.total) || 0), el = Math.max(0, Number(s.elapsed) || 0);
+        const now = Date.now(), left = total - el;
+        actor.loc = from;
+        if (left <= 300) {                                          // quasiment arrivée : elle est arrivée
+            actor.loc = s.toId; actor.dest = null; actor.busyUntil = 0; actor.travel = null;
+            R.discoverNear(actor); R.save();
+            return true;
+        }
+        actor.dest = s.toId; actor.busyUntil = now + left;
+        const mine = actor.travel = { fx: Number(s.fx) || 0, fz: Number(s.fz) || 0, tx: Number(s.tx) || 0, tz: Number(s.tz) || 0, t0: now - el, t1: now + left, mode: s.mode, fromId: from, toId: s.toId, vis: s.vis !== false };
+        setTimeout(function () {
+            if (actor.travel !== mine) return;                       // trajet remplacé entre-temps : on n'écrase rien
+            actor.loc = s.toId; actor.dest = null; actor.busyUntil = 0; actor.travel = null;
+            R.discoverNear(actor);
+            R.save();
+            R.emit('arrive', { actor: actor, place: R.place(s.toId) });
+        }, left);
+        return true;
+    }
+
     // ─── Le taxi 3D (taxi.js) : on le lit pour savoir où il est et s'il roule ───
     async function driveTaxi(driver, placeId) {
         const t = api.taxi, p = R.place(placeId);
@@ -598,6 +623,12 @@ function create() {
     brains.setAutonomy(auto);
     if (typeof window !== 'undefined') window.BadTherapistAutonomy = auto;
     R.actors().forEach(function (a) { brains.add(a); });
+
+    // Ceux qui marchaient à la fermeture reprennent leur trajet là où il en était
+    R.actors().forEach(function (a) {
+        const st = a.savedTravel; delete a.savedTravel;
+        if (st && !a.isPlayer) { try { resumeTravel(a, st); } catch (e) { console.warn('[society] trajet non repris :', e); } }
+    });
 
     // Une vieille sauvegarde pouvait la mettre « dans l'immeuble » ou nulle part : elle repart de chez elle
     const evelynActor = R.actor('evelyn');

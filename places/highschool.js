@@ -2684,7 +2684,8 @@ function lerp(a,b,t){ return a+(b-a)*Math.max(0,Math.min(1,t)); }
   // Bras gauche extérieur : X=-27, de Z=-27 à Z=+18
   // Trou pour porte latérale gauche PRÈS DU PORTAIL : Z de +13.6 à +17.6 (largeur=4)
   // Segment fond → portail (sans trou) : Z=-27 à Z=+13.6 → longueur=40.6
-  box(wallT, wallH, 40.6, mS, -27, wallH/2, (-27+13.6)/2);
+  box(wallT, wallH, 40.6, mS, -28.2, wallH/2, (-27+13.6)/2);   // couloir élargi (4 m)
+  box(1.6, wallH, wallT, mS, -27.6, wallH/2, 13.6);            // retour du mur côté porte
   // Bandeau au-dessus du trou
   box(wallT, wallH - 4.5, 4.2, mS, -27, 4.5 + (wallH-4.5)/2, 15.8);
   // Segment après trou → fin (Z=+17.6 à Z=+18) : longueur=0.4
@@ -2693,7 +2694,8 @@ function lerp(a,b,t){ return a+(b-a)*Math.max(0,Math.min(1,t)); }
   box(wallT+0.2, 0.15, 4.2, new THREE.MeshLambertMaterial({color:0xd0c8b0}), -27, 0.075, 15.8);
 
   // Bras droit extérieur : X=+27 — symétrique
-  box(wallT, wallH, 40.6, mS, 27, wallH/2, (-27+13.6)/2);
+  box(wallT, wallH, 40.6, mS, 28.2, wallH/2, (-27+13.6)/2);
+  box(1.6, wallH, wallT, mS, 27.6, wallH/2, 13.6);
   box(wallT, wallH - 4.5, 4.2, mS, 27, 4.5 + (wallH-4.5)/2, 15.8);
   box(wallT, wallH, 0.4, mS, 27, wallH/2, 17.8);
   box(wallT+0.2, 0.15, 4.2, new THREE.MeshLambertMaterial({color:0xd0c8b0}), 27, 0.075, 15.8);
@@ -2942,10 +2944,11 @@ function makeWindowX(wx, wy, wz, outDir) {
       [rZfront, doorZ - doorW/2],
       [doorZ + doorW/2, rZback]
     ];
-    zSegments.forEach(([z1, z2]) => {
+    zSegments.forEach(([z1, z2], si) => {
       const len = z2 - z1;
-      if(len > 0.01) box(wallT, rH, len, mRoomA, rXmin, rFloorY + rH/2, (z1+z2)/2);
+      if(len > 0.01) box(wallT, rH, len, mRoomA, si===0 ? rXmin+1.2 : rXmin, rFloorY + rH/2, (z1+z2)/2);
     });
+    box(1.6, rH, wallT, mRoomA, rXmin+0.6, rFloorY + rH/2, doorZ - doorW/2);   // retour du mur (couloir élargi)
     // Bandeau au-dessus de la porte
     box(wallT, rH - doorH, doorW + 0.4, mRoomA, rXmin, rFloorY + doorH + (rH - doorH)/2, doorZ);
   }
@@ -3051,10 +3054,11 @@ function makeWindowX(wx, wy, wz, outDir) {
       [rZfront, doorZ - doorW/2],
       [doorZ + doorW/2, rZback]
     ];
-    zSegments.forEach(([z1, z2]) => {
+    zSegments.forEach(([z1, z2], si) => {
       const len = z2 - z1;
-      if(len > 0.01) box(wallT, rH, len, mRoomB, rXmax, rFloorY + rH/2, (z1+z2)/2);
+      if(len > 0.01) box(wallT, rH, len, mRoomB, si===0 ? rXmax-1.2 : rXmax, rFloorY + rH/2, (z1+z2)/2);
     });
+    box(1.6, rH, wallT, mRoomB, rXmax-0.6, rFloorY + rH/2, doorZ - doorW/2);   // retour du mur (couloir élargi)
     // Bandeau au-dessus de la porte
     box(wallT, rH - doorH, doorW + 0.4, mRoomB, rXmax, rFloorY + doorH + (rH - doorH)/2, doorZ);
   }
@@ -3120,6 +3124,7 @@ function makeWindowX(wx, wy, wz, outDir) {
 
 const classroomStates = {};
 const interactables   = [];
+const lockerBanks     = [];   // collisions des rangées de casiers (appliquées plus bas)
 const classroomLights = {};
 const chalkBoards     = {};
 
@@ -3431,35 +3436,6 @@ const roomStudents = {
       makePupitre(startX+c*spX, floorY, startZ+r*spZ, roomId, r*cols+c);
     }
 
-    // ── Casiers : 4 dos au mur intérieur + 4 dos au mur extérieur, face à face ──
-    // Offset depuis le mur : ~0.55u dans la salle (casiers 2× plus larges W=1.04)
-    const students = roomStudents[roomId] || [];
-    const lockerStartZ = 14.0;  // près de la porte
-    const lockerSpZ = 2.5;
-
-    // Mur intérieur (côté couloir) : dos au mur, face vers cx
-    const xInt = xWall - xSign * 0.55;
-    for(let i=0;i<4;i++){
-      const lz = lockerStartZ - i * lockerSpZ;
-      const name = students[i] || ('Élève '+(i+1));
-      const ld = makeLocker(xInt, floorY, lz, name, roomId, i);
-      const baseRY = xSign > 0 ? Math.PI/2 : -Math.PI/2;
-      ld.dp.rotation.y = baseRY;
-      ld.baseRY = baseRY;
-    }
-
-    // Mur extérieur (côté fenêtres) : dos au mur, face vers cx
-    const xWallExt = cx - xSign * 4.5;
-    const xExt = xWallExt + xSign * 0.55;
-    for(let i=0;i<4;i++){
-      const lz = lockerStartZ - i * lockerSpZ;
-      const name = students[4+i] || ('Élève '+(5+i));
-      const ld = makeLocker(xExt, floorY, lz, name, roomId, 4+i, true);
-      const baseRY = xSign > 0 ? -Math.PI/2 : Math.PI/2;
-      ld.dp.rotation.y = baseRY;
-      ld.baseRY = baseRY;
-    }
-
     // ── Interrupteur près de la porte ──
     makeSwitch(cx - xSign*3.8, floorY, zPorte - 0.4, roomId, xSign>0 ? -Math.PI/2 : Math.PI/2);
 
@@ -3471,6 +3447,59 @@ const roomStudents = {
   buildClassroom('classeC', -31.5, 0,  +1); // RDC gauche  (X=-36→-27, mur int X=-27)
   buildClassroom('classeA',  31.5, 5,  -1); // 1er droite
   buildClassroom('classeB', -31.5, 5,  +1); // 1er gauche
+
+  // ══════════════════════════════════════════════════════
+  // ── CASIERS DANS LES COULOIRS (RDC + 1er étage) — la porte s'ouvre vraiment ──
+  // ══════════════════════════════════════════════════════
+  {
+    const CL_W=0.64, CL_D=0.5, CL_H=2.1, CL_T=0.025;
+    const geoC={}, matC={}, labC={};
+    const cb=(w,h,d)=>{ const k=w+'|'+h+'|'+d; return geoC[k]||(geoC[k]=new THREE.BoxGeometry(w,h,d)); };
+    const cm=(c)=>matC[c]||(matC[c]=new THREE.MeshLambertMaterial({color:c}));
+    const mIn=cm(0xf0eee8), mVent=cm(0x555a60), mBag=cm(0x2b3f6b);
+    const allNames=[].concat.apply([],classData.map(c=>c.students));
+    function lab(name){ return labC[name]||(labC[name]=new THREE.MeshBasicMaterial({map:makeLockerTex(name),transparent:true,depthWrite:false})); }
+    function part(g,geo,mat,x,y,z){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); g.add(m); return m; }
+
+    function makeCorridorLocker(x,floorY,z,ry,idx){
+      const g=new THREE.Group(); g.position.set(x,floorY,z); g.rotation.y=ry; scene.add(g);
+      const col=parseInt(lockerColors[idx%lockerColors.length].slice(1),16);
+      const mc=cm(col), mDark=cm(Math.floor(col*0.82));
+      const W=CL_W,D=CL_D,H=CL_H,T=CL_T;
+      part(g,cb(W,H,T),mIn,0,H/2,-D/2+T/2);                       // fond
+      part(g,cb(T,H,D),mc,-(W/2-T/2),H/2,0);                       // côtés
+      part(g,cb(T,H,D),mc, (W/2-T/2),H/2,0);
+      part(g,cb(W,T,D),mc,0,H-T/2,0);                              // dessus
+      part(g,cb(W,T,D),mIn,0,T/2,0);                               // fond bas
+      part(g,cb(W-2*T,T,D-T),mIn,0,1.35,0);                        // étagère
+      if(idx%2===0) part(g,cb(0.36,0.42,0.16),mBag,0,T+0.21,-0.1); // cartable
+      part(g,cb(0.3,0.22,0.2),cm(lockerColors.length?parseInt(lockerColors[(idx+3)%lockerColors.length].slice(1),16):0xcccccc),0,1.35+T/2+0.11,-0.1); // livres
+      // porte (charnière à gauche)
+      const dp=new THREE.Group(); dp.position.set(-W/2,0,D/2); g.add(dp);
+      part(dp,cb(W-0.01,H-0.03,T),mc,W/2,H/2,T/2);
+      part(dp,cb(W*0.5,0.12,0.008),mVent,W/2,H-0.3,T+0.004);
+      part(dp,cb(W*0.5,0.12,0.008),mVent,W/2,H-0.48,T+0.004);
+      part(dp,cb(0.03,0.16,0.04),mHandle,W-0.09,1.05,T+0.02);
+      const lb=new THREE.Mesh(new THREE.PlaneGeometry(0.4,0.1),lab(allNames[idx%allNames.length]));
+      lb.position.set(W/2,1.75,T+0.006); dp.add(lb);
+      interactables.push({mesh:dp,type:'locker',roomId:'couloir',data:{dp,isOpen:false,baseRY:0,openSign:-1,roomId:'couloir',idx}});
+    }
+
+    const STARTS=[-24,-17.6,-11.2,-4.8,1.6,8.0];
+    let n=0;
+    [0.01,5.05].forEach((fy,fi)=>{
+      [1,-1].forEach(sg=>{
+        const cx=sg*(28.0-CL_D/2), ry=sg>0?-Math.PI/2:Math.PI/2;
+        STARTS.forEach(zs=>{
+          for(let i=0;i<3;i++) makeCorridorLocker(cx,fy,zs+i*CL_W+CL_W/2,ry,n++);
+          if(fi===0){
+            if(sg>0) lockerBanks.push([27.45,zs,28.0,zs+3*CL_W]);
+            else     lockerBanks.push([-28.0,zs,-27.45,zs+3*CL_W]);
+          }
+        });
+      });
+    });
+  }
 }
 
 // ══════════════════════════════════════════════════════
@@ -3526,7 +3555,7 @@ function sitDown(d){
 function toggleLocker(d){
   d.isOpen=!d.isOpen;
   const base=d.baseRY||0;
-  const target = d.isOpen ? base + Math.PI*0.72 : base;
+  const target = d.isOpen ? base + (d.openSign||1)*Math.PI*0.72 : base;
   const startRY = d.dp.rotation.y;
   const dur=320, start=performance.now();
   function animateLockerDoor(now){
@@ -4607,8 +4636,8 @@ _listen(document,'mousemove',e=>{
   {
     const y0=FLOOR_H, yTop=FLOOR_H*2;
     // Plancher (= plafond de la cantine)
-    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.6,caD+0.6),mCeil);
-     pl.rotation.x=-Math.PI/2; pl.position.set(caCX,y0+0.01,caCZ); scene.add(pl);}
+    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.1,caD+0.6),mCeil);
+     pl.rotation.x=-Math.PI/2; pl.position.set(caCX+0.25,y0+0.01,caCZ); scene.add(pl);}
     // Plafond
     {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW,caD),mCeil);
      pl.rotation.x=Math.PI/2; pl.position.set(caCX,yTop,caCZ); scene.add(pl);}
@@ -4770,8 +4799,8 @@ _listen(document,'mousemove',e=>{
     const mCeilSurv=new THREE.MeshLambertMaterial({color:0x1a1e28});
 
     // Sol (= plafond étage 1)
-    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.6,caD+0.6),mCeil);
-     pl.rotation.x=-Math.PI/2; pl.position.set(caCX,y0+0.01,caCZ); scene.add(pl);}
+    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.1,caD+0.6),mCeil);
+     pl.rotation.x=-Math.PI/2; pl.position.set(caCX+0.25,y0+0.01,caCZ); scene.add(pl);}
     // Plafond sombre
     {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW,caD),mCeilSurv);
      pl.rotation.x=Math.PI/2; pl.position.set(caCX,yTop,caCZ); scene.add(pl);}
@@ -4947,8 +4976,8 @@ _listen(document,'mousemove',e=>{
 
     // Dalle béton terrasse (sol visible depuis l'extérieur)
     const mDalleT=new THREE.MeshLambertMaterial({color:0x6e7880});
-    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.8,caD+0.8),mDalleT);
-     pl.rotation.x=-Math.PI/2; pl.position.set(caCX,y0+0.08,caCZ); scene.add(pl);}
+    {const pl=new THREE.Mesh(new THREE.PlaneGeometry(caW+0.2,caD+0.8),mDalleT);
+     pl.rotation.x=-Math.PI/2; pl.position.set(caCX+0.3,y0+0.08,caCZ); scene.add(pl);}
 
     // Acrotère (muret bas tout autour, style anime toit d'immeuble)
     const mAcro=new THREE.MeshLambertMaterial({color:0xb0b8c0});
@@ -5163,7 +5192,7 @@ _listen(document,'mousemove',e=>{
      }
      const f=new THREE.Mesh(new THREE.BoxGeometry(cabW,0.07,cabD),
        new THREE.MeshLambertMaterial({map:_CT(floorCv)}));
-     f.position.set(0,0.035,0); cabGroup.add(f);}
+     f.position.set(0,-0.02,0); cabGroup.add(f);}
     // Plafond blanc
     {const c=new THREE.Mesh(new THREE.BoxGeometry(cabW,0.07,cabD),
        new THREE.MeshLambertMaterial({color:0xeef2f8}));
@@ -5231,99 +5260,114 @@ _listen(document,'mousemove',e=>{
     }
     redrawBtnPanel(0);
 
-    // ─── Portes coulissantes (face X+ de la cabine, côté cafétéria) ────────
-    const doorHalf=(cabD-0.08)/2;
-    const DOOR_SLIDE=doorHalf*0.95;
-    const door1=new THREE.Mesh(new THREE.BoxGeometry(0.08,cabH-0.08,doorHalf),mDoorMat);
-    door1.position.set(cabW/2,cabH/2,-(doorHalf/2+0.01)); cabGroup.add(door1);
-    const door2=new THREE.Mesh(new THREE.BoxGeometry(0.08,cabH-0.08,doorHalf),mDoorMat);
-    door2.position.set(cabW/2,cabH/2, (doorHalf/2+0.01)); cabGroup.add(door2);
-
-
-    // ─── Logique ascenseur ───────────────────────────────────────
+    // linteau de la cabine au-dessus des portes
+    {const m=new THREE.Mesh(new THREE.BoxGeometry(0.06,cabH-2.6,cabD),mSteelD);
+     m.position.set(cabW/2-0.03,2.6+(cabH-2.6)/2,0); cabGroup.add(m);}
+    // finitions de l'ouverture à chaque étage (seuil, montants et linteau côté salle)
+    [0,FLOOR_H,FLOOR_H*2,FLOOR_H*3].forEach(yb=>{
+      const sill=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.05,elD-0.14),mSteelD);
+      sill.position.set(6.19,yb+0.025,elCZ); scene.add(sill);
+      [-1,1].forEach(sg=>{
+        const j=new THREE.Mesh(new THREE.BoxGeometry(0.06,openH,0.1),mSteelD);
+        j.position.set(6.2,yb+openH/2,elCZ+sg*(elD/2-0.05)); scene.add(j);
+      });
+      const h=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.1,elD),mSteelD);
+      h.position.set(6.2,yb+openH-0.05,elCZ); scene.add(h);
+    });
+    // ─── Portes vitrées coulissantes (même modèle que rdc.js) ───────────────
+    const mLeafFrame=new THREE.MeshLambertMaterial({color:0x3e4247});
+    const mLeafHandle=new THREE.MeshLambertMaterial({color:0x7d8288});
+    const mLeafGlass=new THREE.MeshBasicMaterial({color:0xa8bcc8,transparent:true,opacity:0.2,depthWrite:false,side:THREE.DoubleSide});
+    const leafW=(elD-0.14-0.12)/2, leafH=openH-0.1, SLIDE=leafW-0.05;
+    function makeGlassLeaf(side){
+      const g=new THREE.Group();
+      const add=(w,h,d,pz,py,mat)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),mat||mLeafFrame); m.position.set(0,py,pz); g.add(m); };
+      add(leafW,0.07,0.05,0,leafH/2-0.035);
+      add(leafW,0.12,0.05,0,-leafH/2+0.06);
+      add(0.05,leafH,0.05,-leafW/2+0.025,0);
+      add(0.05,leafH,0.05, leafW/2-0.025,0);
+      const glass=new THREE.Mesh(new THREE.PlaneGeometry(leafW-0.1,leafH-0.2),mLeafGlass);
+      glass.rotation.y=Math.PI/2; g.add(glass);
+      add(0.03,0.6,0.07,-side*(leafW/2-0.12),0,mLeafHandle);
+      return g;
+    }
+    // portes de la cabine
+    const cabL=makeGlassLeaf(-1), cabR=makeGlassLeaf(1);
+    cabL.position.set(cabW/2-0.02,1.3,0); cabR.position.set(cabW/2-0.02,1.3,0);
+    cabGroup.add(cabL); cabGroup.add(cabR);
+    // portes palières (une paire par étage, s'ouvrent seulement si la cabine est là)
     const ELEV_FLOORS=[0,FLOOR_H,FLOOR_H*2,FLOOR_H*3];
-    let elevCurFloor=0, elevTargetY=0;
-    let elevMoving=false;
-    let elevDoorState=0; // 0=fermé 1=ouvert (smooth via lerp)
-    let elevDoorTimer=0;
-    let elevDoorTarget=0; // 0 ou 1
+    const landing=ELEV_FLOORS.map(yb=>{
+      const L=makeGlassLeaf(-1), R=makeGlassLeaf(1);
+      L.position.set(elX2,yb+openH/2,elCZ); R.position.set(elX2,yb+openH/2,elCZ);
+      scene.add(L); scene.add(R);
+      return {L,R};
+    });
 
-    function elevOpenDoors(){
-      elevDoorTarget=1; elevDoorTimer=6.0;
+    // ─── Logique ascenseur : la cabine bouge vraiment, portes automatiques ───
+    let cabFloor=0;          // étage où la cabine est posée
+    let moving=false, pending=-1, targetY=0, doorAmt=0, callT=0, shownFloor=-1;
+    const cabAt=()=>{ for(let i=0;i<4;i++) if(Math.abs(cabGroup.position.y-ELEV_FLOORS[i])<0.05) return i; return -1; };
+    function inCabin(){
+      const c=camera.position;
+      return c.x>elX1+0.08&&c.x<elX2-0.08&&c.z>elZ1+0.08&&c.z<elZ2-0.08&&Math.abs(c.y-1.7-cabGroup.position.y)<1.5;
     }
-    function elevCloseDoors(){
-      elevDoorTarget=0;
+    function landingFloor(){
+      const c=camera.position;
+      const dx=c.x-elX2, dz=c.z-elCZ;
+      if(dx<-0.2||dx>2.6||Math.abs(dz)>1.8) return -1;
+      const f=Math.round((c.y-1.7)/FLOOR_H);
+      if(f<0||f>3||Math.abs(c.y-1.7-f*FLOOR_H)>1.2) return -1;
+      return f;
     }
-    function elevGoTo(floorIdx){
-      if(floorIdx<0||floorIdx>3||elevMoving) return;
-      if(floorIdx===elevCurFloor){
-        if(elevDoorTarget===0) elevOpenDoors();
-        return;
-      }
-      elevCloseDoors();
-      // Attendre que les portes soient fermées avant de bouger
-      setTimeout(()=>{
-        elevCurFloor=floorIdx;
-        elevTargetY=ELEV_FLOORS[floorIdx];
-        elevMoving=true;
-      },400);
+    function elevGoTo(i){
+      if(i<0||i>3||moving||pending>=0) return;
+      if(i===cabAt()) return;
+      pending=i;
     }
     _W._elevCallFloor=elevGoTo;
-    _W._elevCurFloor=()=>elevCurFloor;
+    _W._elevCurFloor=()=>cabFloor;
+    _W._elevCabY=()=>cabGroup.position.y;
+    _W._elevPassable=()=>doorAmt>0.55 && Math.abs(camera.position.y-1.7-cabGroup.position.y)<1.5;
     _W._elevPos={x1:elX1,x2:elX2,z1:elZ1,z2:elZ2,cx:elCX,cz:elCZ};
 
-    // Ticker principal ascenseur
     const _prevTickElev=_W.tickAutoSpeech;
     _W.tickAutoSpeech=function(dt){
       if(_prevTickElev) _prevTickElev(dt);
+      const f=cabAt(), inC=inCabin(), lf=landingFloor();
 
-      // Animation portes (lerp fluide)
-      const prevDoorState=elevDoorState;
-      elevDoorState+=(elevDoorTarget-elevDoorState)*Math.min(1,dt*7);
-      if(Math.abs(elevDoorState-elevDoorTarget)<0.002) elevDoorState=elevDoorTarget;
-      door1.position.z=-(doorHalf/2+0.01+DOOR_SLIDE*elevDoorState);
-      door2.position.z= (doorHalf/2+0.01+DOOR_SLIDE*elevDoorState);
-
-      // Timer fermeture auto
-      if(elevDoorTarget===1 && !elevMoving){
-        elevDoorTimer-=dt;
-        if(elevDoorTimer<=0) elevCloseDoors();
+      // appel automatique : on s'approche d'un palier, la cabine vient
+      if(!moving && pending<0){
+        if(lf>=0 && f!==lf){ callT+=dt; if(callT>0.5){ callT=0; elevGoTo(lf); } }
+        else callT=0;
       }
 
-      // Déplacement cabine
-      if(elevMoving){
-        const dy=elevTargetY-cabGroup.position.y;
-        if(Math.abs(dy)<0.04){
-          cabGroup.position.y=elevTargetY;
-          elevMoving=false;
-          redrawBtnPanel(elevCurFloor);
-          setTimeout(()=>elevOpenDoors(),200);
-        } else {
-          cabGroup.position.y+=Math.sign(dy)*Math.min(4.5*dt,Math.abs(dy));
-        }
-      }
+      // portes : ouvertes si la cabine est posée et que quelqu'un est dedans ou devant
+      const want=(!moving && pending<0 && f>=0 && (inC || lf===f)) ? 1 : 0;
+      if(doorAmt<want) doorAmt=Math.min(want,doorAmt+dt/0.7);
+      else if(doorAmt>want) doorAmt=Math.max(want,doorAmt-dt/0.9);
+      const e=doorAmt*doorAmt*(3-2*doorAmt);
+      const zc=leafW/2+0.01;
+      cabL.position.z=-(zc+SLIDE*e); cabR.position.z=(zc+SLIDE*e);
+      landing.forEach((ld,i)=>{
+        const k=(f===i)?e:0;
+        ld.L.position.z=elCZ-(zc+SLIDE*k); ld.R.position.z=elCZ+(zc+SLIDE*k);
+      });
 
-      // Entraîner le joueur dans la cabine
-      const cam=camera;
-      const inCab2=(cam.position.x>elX1+0.08&&cam.position.x<elX2-0.08
-                 && cam.position.z>elZ1+0.08&&cam.position.z<elZ2-0.08);
-      if(inCab2 && elevMoving){
-        cam.position.y=cabGroup.position.y+1.7;
-      }
-      // Si le joueur sort à un autre étage, synchroniser son Y
-      if(!inCab2 && !elevMoving){
-        // rien, le joueur peut sortir librement
-      }
-    };
+      // départ une fois les portes fermées
+      if(pending>=0 && doorAmt<=0.001){ targetY=ELEV_FLOORS[pending]; cabFloor=pending; pending=-1; moving=true; }
 
-    // Ticker — colle le joueur au sol de la cabine quand il est dedans
-    const _prevTickElev2=_W.tickAutoSpeech;
-    _W.tickAutoSpeech=function(dt){
-      if(_prevTickElev2) _prevTickElev2(dt);
-      const cam=camera;
-      const inCabTp=(cam.position.x>elX1+0.08&&cam.position.x<elX2-0.08
-                  && cam.position.z>elZ1+0.08&&cam.position.z<elZ2-0.08);
-      if(inCabTp) cam.position.y=cabGroup.position.y+1.7;
+      // déplacement de la cabine (la vraie hauteur sert de sol au joueur)
+      if(moving){
+        const dy=targetY-cabGroup.position.y;
+        if(Math.abs(dy)<0.02){ cabGroup.position.y=targetY; moving=false; }
+        else cabGroup.position.y+=Math.sign(dy)*Math.min(Math.min(4.5,0.6+Math.abs(dy)*1.6)*dt,Math.abs(dy));
+      }
+      if(inC) camera.position.y=cabGroup.position.y+1.7;
+
+      // afficheur de la cabine
+      const sf=Math.max(0,Math.min(3,Math.round(cabGroup.position.y/FLOOR_H)));
+      if(sf!==shownFloor){ shownFloor=sf; redrawBtnPanel(sf); }
     };
 
     // ─── Bouton d'appel extérieur — sur mur latéral Z2 (côté droit de l'entrée) ───
@@ -5404,6 +5448,13 @@ function dBox(x1,z1,x2,z2,id){ doorColliders.push({x1,z1,x2,z2,doorId:id}); }
 // ── helpers pour murs ──
 function sWallX(cx,cz,w,d){ sBox(cx-w/2, cz-d/2, cx+w/2, cz+d/2); }
 function dWallX(cx,cz,w,d,id){ dBox(cx-w/2, cz-d/2, cx+w/2, cz+d/2, id); }
+lockerBanks.forEach(b=>sBox(b[0],b[1],b[2],b[3]));   // rangées de casiers des couloirs
+
+// ── Gaine d'ascenseur : parois pleines + porte (bloquée tant que la cabine n'est pas là) ──
+sBox(3.56,-123.42,3.74,-120.28);   // paroi gauche
+sBox(3.56,-123.42,6.15,-123.28);   // paroi arrière
+sBox(3.56,-120.42,6.15,-120.28);   // paroi avant
+dBox(6.0,-123.28,6.3,-120.42,'elevDoor');
 
 // ════════════════════════════════════
 // MUR Z=+18 (façade portail côté cour)
@@ -5450,10 +5501,12 @@ dBox( 23.8, -11.5,  24.2, -8.5, 'right');
 // MURS COULOIR EN U : X=-27 et X=+27
 // ════════════════════════════════════
 // Porte endLeft/Right : Z=15.8, ouverture de 13.9 à 17.7
-sBox(-27.2, -27.0, -26.8, 13.9);   // plein avant trou
+sBox(-28.4, -27.0, -28.0, 13.9);   // plein avant trou (couloir élargi)
+sBox(-28.4, 13.4, -26.8, 14.1);    // retour du mur
 dBox(-27.2,  13.9, -26.8, 17.7, 'endLeft');
 sBox(-27.2,  17.7, -26.8, 18.1);   // plein après trou
-sBox( 26.8, -27.0,  27.2, 13.9);
+sBox( 28.0, -27.0,  28.4, 13.9);
+sBox( 26.8, 13.4,  28.4, 14.1);
 dBox( 26.8,  13.9,  27.2, 17.7, 'endRight');
 sBox( 26.8,  17.7,  27.2, 18.1);
 
@@ -5623,6 +5676,7 @@ function pushOutBox(px, pz, b){
 
 function isOpen(doorId){
   if(doorId === 'mainGate') return gateOpen;
+  if(doorId === 'elevDoor') return _W._elevPassable ? _W._elevPassable() : true;
   const door = DOORS.find(d => d.id === doorId);
   return door && door.open;
 }
@@ -5712,16 +5766,12 @@ function floorYAt(px, pz){
         return FL;
       }
 
-      // ── ASCENSEUR : étages cantine ──
-      const elevFloor = _W._elevCurFloor ? _W._elevCurFloor() : 0;
-      const elevFloorY = elevFloor * 5; // FLOOR_H=5
-      // Zone cabine
-      if(px > 3.65 && px < 6.15 && pz > -123.35 && pz < -120.35) return elevFloorY;
-      // Étages 1, 2, toit : toute la surface du bâtiment cantine (X 6→26, Z -145→-120)
-      if(elevFloor > 0 && px > 6 && px < 26 && pz > -145 && pz < -120){
-        return elevFloorY;
+      // ── ASCENSEUR : la cabine donne le sol, puis l'étage de la cantine suit le joueur ──
+      if(_W._elevCabY && px > 3.65 && px < 6.15 && pz > -123.35 && pz < -120.35) return _W._elevCabY();
+      if(px > 6 && px < 26 && pz > -145 && pz < -120){
+        const f = Math.max(0, Math.min(3, Math.round((currentY - 1.7) / FL)));
+        return f * FL;
       }
-
 
       if(onUpperFloor){
         if(px >= -36 && px <= -24 && pz >= -27 && pz <= 18) return FL;
@@ -5762,14 +5812,16 @@ function refreshAction(){
     if(_frame % 3 === 0) _iaCache = getNearInteractable();
     const ia = _iaCache;
     if(ia){ key='ia:'+ia.type; label=(IA_LABELS[ia.type]||'Interagir'); fn=doInteract; }
-    else if(activeDoor){ key='door:'+(activeDoor.open?'close':'open'); label=activeDoor.open?'🚪 Fermer la porte':'🖐️ Ouvrir la porte'; fn=toggleDoor; }
+    else if(activeDoor){ key='door:'+(activeDoor.open?'close':'open'); label=activeDoor.open?'🚪 Fermer la porte':'🚪 Ouvrir la porte'; fn=toggleDoor; }
   }
   _actFn = fn;
   if(!key){ if(_actKey){ _action.hide(); _actKey=''; } return; }
   if(key !== _actKey){ _actKey = key; _action.show(label, ()=>{ if(_actFn) _actFn(); }); }
 }
 
+let _heightCtl = false;      // vrai quand le lycée fixe lui-même la hauteur du joueur (escaliers, ascenseur, étages)
 function update(dt, time){
+  _heightCtl = false;
   // joueur -> repère du lycée
   camera.position.copy(REALCAM.position).sub(ORIGIN);
   const dist = Math.hypot(camera.position.x - CENTER.x, camera.position.z - CENTER.z);
@@ -5794,6 +5846,7 @@ function update(dt, time){
 
   const busy = !!(OPTS.isBusy && OPTS.isBusy());
   const inZone = !busy && (STANDALONE || inCompound(camera.position.x, camera.position.z) || nearSecret(camera.position.x, camera.position.z));
+  _heightCtl = inZone;
 
   if(inZone){
     if(isSeated){
@@ -5921,7 +5974,7 @@ function dispose(){
   parentScene.remove(root);
 }
 
-return { root, origin: ORIGIN, brendard, update, getMapPois, getMapData, dispose };
+return { root, origin: ORIGIN, brendard, update, getMapPois, getMapData, dispose, controlsHeight: () => _heightCtl };
 }
 
 // ═══════════════════════════════════════════════════════════════════════

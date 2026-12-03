@@ -382,6 +382,41 @@ SH.roads.forEach(r => {
     g.position.set(x, y0, z);
     scene.add(g);
   });
+
+  // Panneau « JEAN DUMONT HIGH SCHOOL » : 50 m avant l'embranchement de la petite route du lycée (elle part vers la gauche en allant vers le nord).
+  function arrowFace(arrowLeft, bg, fg) {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
+    const g = cv.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 384);
+    g.strokeStyle = fg; g.lineWidth = 12; g.strokeRect(18, 18, 988, 348);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 92px Georgia, serif'; g.fillText('JEAN DUMONT', 512, 105);
+    g.font = 'bold 92px Georgia, serif'; g.fillText('HIGH SCHOOL', 512, 215);
+    const ax = arrowLeft ? 1 : -1;                       // flèche vers la gauche (vue du sud) ou vers la droite (vue du nord)
+    g.beginPath();
+    g.moveTo(512 - 150 * ax, 305); g.lineTo(512 - 70 * ax, 270); g.lineTo(512 - 70 * ax, 292);
+    g.lineTo(512 + 150 * ax, 292); g.lineTo(512 + 150 * ax, 318); g.lineTo(512 - 70 * ax, 318); g.lineTo(512 - 70 * ax, 340);
+    g.closePath(); g.fill();
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28 });
+  }
+  (function () {
+    const x = CLAIRE.roadX - 8, z = -5055;                // côté gauche de la route, face aux voitures qui montent vers le nord
+    const y0 = SH.walkHeight(x, z);
+    const g = new THREE.Group();
+    [-2.1, 2.1].forEach(function (px) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.4, 8), mPost);
+      post.position.set(px, 1.7, 0); g.add(post);
+    });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.1, 0.1), mPost);
+    slab.position.set(0, 2.7, 0); g.add(slab);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.95), arrowFace(true, '#1f4f8a', '#ffffff'));
+    front.position.set(0, 2.7, 0.06); g.add(front);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.95), arrowFace(false, '#1f4f8a', '#ffffff'));
+    back.rotation.y = Math.PI; back.position.set(0, 2.7, -0.06); g.add(back);
+    g.position.set(x, y0, z);
+    scene.add(g);
+  })();
 })();
 
 // Carrefours : une plaque d'asphalte unie par-dessus les deux routes
@@ -405,11 +440,12 @@ if (SH.patches.length) {
 }
 
 // Neige repoussée le long des routes
-makeInstanced(lumpGeo, mats.snow, SH.lumps.map(l => item(l.x, l.y, l.z, l.w, l.h, l.d)), scene);
+// (pas de neige au bord de la route dans Claire City, au nord de la pancarte)
+makeInstanced(lumpGeo, mats.snow, SH.lumps.filter(l => l.z > CLAIRE.zb - 20).map(l => item(l.x, l.y, l.z, l.w, l.h, l.d)), scene);
 
 // Balises de bord de route (poteau + réflecteur rouge)
 const poleItems = [], reflItems = [];
-SH.poles.forEach(p => {
+SH.poles.filter(p => p.z > CLAIRE.zb - 20).forEach(p => {      // pas de balises rouges dans Claire City
   poleItems.push(item(p.x, p.y + 0.75, p.z, 0.08, 1.5, 0.08));
   reflItems.push(item(p.x, p.y + 1.38, p.z, 0.11, 0.2, 0.11));
 });
@@ -748,6 +784,7 @@ return {
   taxi: taxi,
   bus: bus,
   isDriving: function () { return !!(truck && truck.isDriving()) || !!(taxi && taxi.isRiding()); },     // dans le bus on MARCHE : ce n'est pas « conduire »
+  schoolControlsHeight: function () { return !!(school && school.controlsHeight && school.controlsHeight()); },     // le lycée fixe la hauteur (escaliers, ascenseur)
   canTeleport: function () { return !(bus && bus.isInside()) && !(taxi && taxi.isRiding()) && !(truck && truck.isDriving()); },     // carte : téléportation impossible dans un véhicule
   getMapData: function () { return mapData(); },
 
