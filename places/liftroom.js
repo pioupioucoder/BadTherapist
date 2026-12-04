@@ -9,6 +9,12 @@ import * as THREE from 'three';
 //   - les deux se rejoignent sur un palier intermédiaire DERRIÈRE la gaine
 // Étages 0 à 8. Fenêtres à gauche et à droite.
 //
+// NOUVEAU : option roofExit:true -> le dernier étage (8) n'est plus une porte fermée : l'ascenseur y est réel
+// et une porte mène au TOIT (places/rooftop.js, avec le grillage).
+//
+// NOUVEAU : option openFloors:[7] -> pour ces étages, le sas a une VRAIE porte (qui s'ouvre au clic) vers l'étage
+// (places/floor7.js) et l'ascenseur y est réel. Option floorSigns:false pour retirer les numéros d'étage sur les murs.
+//
 //   lift.update(dt);
 //   lift.stairSurface(x, z, baseYactuelle) -> hauteur du sol, ou null si on n'y est pas
 //   lift.wallMaterial                      -> à donner à elevator.addLanding
@@ -26,6 +32,10 @@ export function buildLiftRoom(scene, o) {
   const X0 = o.x0, X1 = o.x1, Z0 = o.z0, Z1 = o.z1;     // Z0 = mur de l'ascenseur, Z1 = mur du fond du couloir
   const CX = (X0 + X1) / 2;
   const DOORX = o.doorX === undefined ? CX : o.doorX;
+  const ROOF = !!o.roofExit;                // true : le dernier étage donne sur le toit
+  const OPEN = o.openFloors || [];           // étages dont le sas donne sur une vraie porte (ex. [7])
+  const SIGNS = o.floorSigns !== false;      // numéros d'étage sur les murs de la cage
+  const ROOF_DOOR_W = 1.5, ROOF_DOOR_H = 2.3;   // ouverture vers le toit (rooftop.js y place la porte)
 
   const H = FLOOR_H - 0.21;                // plafond (sous la dalle de l'étage au-dessus)
   const SHX = 1.7;                         // demi-largeur de la gaine d'ascenseur
@@ -100,31 +110,33 @@ export function buildLiftRoom(scene, o) {
   }
 
   // ---------- matériaux ----------
-  const mWall = lambert(0xe8e4dc, 0x2a2926);
-  const mCeil = lambert(0xf2f0ec, 0x33322f);
-  const mBlack = lambert(0x1d1f22, 0x050505);
-  const mSteel = lambert(0xaeb4ba, 0x14161a);
-  const mStone = lambert(0xcbc7bf, 0x1c1b19);
-  const mShaft = lambert(0x3a3e44, 0x0c0d0f);
-  const mLed = new THREE.MeshBasicMaterial({ color: 0xffe6bd });
+  // Ambiance sombre et feutrée, comme les chambres : murs gris-brun, bois foncé, pierre sombre, lumière chaude et douce
+  // (rien de brillant ni de rouillé). Pour éclaircir / assombrir : change seulement ces couleurs.
+  const mWall = lambert(0x6a645d, 0x0f0e0c);
+  const mCeil = lambert(0x4a4641, 0x0b0a09);
+  const mBlack = lambert(0x17181a, 0x030303);
+  const mSteel = lambert(0x6d7378, 0x0a0b0c);
+  const mStone = lambert(0x504c47, 0x0a0908);
+  const mShaft = lambert(0x24272b, 0x050506);
+  const mLed = new THREE.MeshBasicMaterial({ color: 0x9c7648 });     // lignes de lumière : ambre doux, pas blanc
   const mGlass = new THREE.MeshLambertMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.2, depthWrite: false });
   const woodTex = canvasTex(256, 64, function(g, w, h) {
-    g.fillStyle = '#9a6b43'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#5b3f2a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 90; i++) {
-      g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '60,35,18' : '190,145,100') + ',0.25)';
+      g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '30,18,10' : '120,86,58') + ',0.25)';
       g.fillRect(Math.random() * w, Math.random() * h, 30 + Math.random() * 90, 1 + Math.random() * 2);
     }
   });
-  const mWood = lambert(0xffffff, 0x1a120a, woodTex);
+  const mWood = lambert(0xffffff, 0x0b0705, woodTex);
   const tileTex = canvasTex(256, 256, function(g) {
-    g.fillStyle = '#b9b6b0'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#403d39'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 500; i++) {
-      g.fillStyle = 'rgba(255,255,255,' + Math.random() * 0.18 + ')';
+      g.fillStyle = 'rgba(255,255,255,' + Math.random() * 0.06 + ')';
       g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 5, 2);
     }
-    g.strokeStyle = '#8d8a85'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+    g.strokeStyle = '#242220'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
   }, (X1 - X0) / 1.2, (Z1 - Z0) / 1.2);
-  const mTile = lambert(0xffffff, 0x151514, tileTex);
+  const mTile = lambert(0xffffff, 0x080807, tileTex);
 
   // vitres : l'image du dehors en temps réel est posée dessus par livewindow.js
   const mView = new THREE.MeshBasicMaterial({ color: 0x8fa3bd });
@@ -172,8 +184,8 @@ export function buildLiftRoom(scene, o) {
   });
 
   // banquettes entre les fenêtres + plantes dans les coins
-  const mSeat = lambert(0x2f4a4a, 0x081010);
-  const mLeafGreen = lambert(0x3f7a45, 0x0c1a0d);
+  const mSeat = lambert(0x2a3d3d, 0x050909);
+  const mLeafGreen = lambert(0x2f5a35, 0x060d07);
   [-1, 1].forEach(function(s) {
     const x = CX + s * ((X1 - X0) / 2 - 0.25);
     box(0.4, 0.14, 1.0, mSeat, x, 0.45, Z0 + 4.0);
@@ -190,7 +202,7 @@ export function buildLiftRoom(scene, o) {
     }
   });
 
-  const roomLight = new THREE.PointLight(0xfff0dc, 0.45, 10);
+  const roomLight = new THREE.PointLight(0xffd6a0, 0.3, 10);
   roomLight.position.set(CX, H - 0.3, zMid);
   root.add(roomLight);
 
@@ -281,6 +293,53 @@ export function buildLiftRoom(scene, o) {
     box(0.06, 0.05, len, mBlack, gx, midY + 1.0, midZ).rotation.x = ang;
   }
 
+  // ---------- numéros d'étage (pour ne plus se perdre dans le U) ----------
+  const signCache = {};
+  function signMat(txt) {
+    if (!signCache[txt]) {
+      const t = canvasTex(256, 128, function(g, w, h) {
+        g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#b08a55'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
+        g.fillStyle = '#e6c58f'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(txt, w / 2, h / 2 + 4);
+      });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      signCache[txt] = new THREE.MeshBasicMaterial({ map: t });
+    }
+    return signCache[txt];
+  }
+  function sign(txt, w, h, x, y, z, ry) { return plane(w, h, signMat(txt), x, y, z, 0, ry); }
+
+  // ---------- étages « ouverts » : sas avec une vraie porte vers l'étage ----------
+  const mDoorOpen = lambert(0xd9b8cc, 0x20141b);          // porte pastel (étage rêve), différente de la porte du couloir
+  const openDoors = [];                                    // { k, hinge, leaf, t, target }
+  function openFloorSas(k, y) {
+    const zz = Z0 + LD;
+    plane(LD, H, mWall, X0, y + H / 2, Z0 + LD / 2, 0, Math.PI / 2);
+    plane(LD, H, mWall, X1, y + H / 2, Z0 + LD / 2, 0, -Math.PI / 2);
+    const a = CX - DW / 2, b = CX + DW / 2;
+    plane(a - X0, H, mWall, (X0 + a) / 2, y + H / 2, zz, 0, Math.PI);
+    plane(X1 - b, H, mWall, (b + X1) / 2, y + H / 2, zz, 0, Math.PI);
+    plane(DW, H - DH, mWall, CX, y + DH + (H - DH) / 2, zz, 0, Math.PI);
+    box(0.08, DH, 0.14, mBlack, a - 0.04, y + DH / 2, zz);
+    box(0.08, DH, 0.14, mBlack, b + 0.04, y + DH / 2, zz);
+    box(DW + 0.16, 0.08, 0.14, mBlack, CX, y + DH + 0.04, zz);
+    const hinge = new THREE.Group();
+    hinge.position.set(a, y, zz);
+    root.add(hinge);
+    const lf = new THREE.Group();
+    lf.position.set(DW / 2, DH / 2, 0);
+    hinge.add(lf);
+    box(DW - 0.02, DH - 0.03, 0.06, mDoorOpen, 0, 0, 0, lf);
+    const mBrass = new THREE.MeshBasicMaterial({ color: 0xc9a05a });
+    box(0.05, 0.05, 0.16, mBrass, DW / 2 - 0.14, -0.05, 0, lf);                  // poignée
+    const plate = plane(0.34, 0.17, signMat(k === 0 ? 'G' : String(k)), 0, 0, 0, 0, Math.PI);   // plaque du numéro, côté sas
+    root.remove(plate); plate.position.set(0, 0.55, -0.034); lf.add(plate);
+    windowOn(1, Z0 + LD / 2, y + 1.45, 1.4, 1.8);
+    windowOn(-1, Z0 + LD / 2, y + 1.45, 1.4, 1.8);
+    openDoors.push({ k: k, hinge: hinge, leaf: lf, t: 0, target: 0 });
+  }
+
   for (let k = BOTTOM; k <= TOP; k++) {
     const y = floorY(k);
     if (k < TOP) {
@@ -303,7 +362,33 @@ export function buildLiftRoom(scene, o) {
 
     // paliers devant l'ascenseur
     if (k > BOTTOM) box(W, 0.18, LD, mStone, CX, y - (k === LV ? 0.11 : 0.09), Z0 + LD / 2);
-    if (k !== BOTTOM && k !== LV) {                // autres étages : ascenseur et porte fermés
+    const realLanding = (k === BOTTOM || k === LV || (ROOF && k === TOP) || OPEN.indexOf(k) !== -1);   // ascenseur réel (portes qui s'ouvrent)
+    if (ROOF && k === TOP) {
+      // dernier étage : sas devant l'ascenseur, puis ouverture vers le toit (la porte est dans rooftop.js)
+      plane(LD, H, mWall, X0, y + H / 2, Z0 + LD / 2, 0, Math.PI / 2);
+      plane(LD, H, mWall, X1, y + H / 2, Z0 + LD / 2, 0, -Math.PI / 2);
+      const sw = (W - ROOF_DOOR_W) / 2, zz = Z0 + LD;
+      plane(sw, H, mWall, X0 + sw / 2, y + H / 2, zz, 0, Math.PI);
+      plane(sw, H, mWall, X1 - sw / 2, y + H / 2, zz, 0, Math.PI);
+      plane(ROOF_DOOR_W, H - ROOF_DOOR_H, mWall, CX, y + ROOF_DOOR_H + (H - ROOF_DOOR_H) / 2, zz, 0, Math.PI);
+      // panneau vert « ROOF » au-dessus de l'ouverture (face au sas)
+      const signTex = canvasTex(256, 64, function(g, w, h) {
+        g.fillStyle = '#0c3b22'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#7dffb0'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
+        g.fillStyle = '#9dffc4'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('ROOF ACCESS', w / 2, h / 2 + 2);
+      });
+      signTex.wrapS = signTex.wrapT = THREE.ClampToEdgeWrapping;
+      plane(0.9, 0.225, new THREE.MeshBasicMaterial({ map: signTex }), CX, y + ROOF_DOOR_H + 0.3, zz - 0.012, 0, Math.PI);
+    }
+    if (OPEN.indexOf(k) !== -1) openFloorSas(k, y);
+    if (SIGNS) {
+      const lbl = k === 0 ? 'G' : String(k);
+      if (k < TOP) sign(lbl + ' \u25B2', 0.8, 0.4, X0 + 0.015, y + 2.15, ZN - 0.9, Math.PI / 2);        // mur gauche : volée qui monte
+      if (k > BOTTOM) sign(lbl + ' \u25BC', 0.8, 0.4, X1 - 0.015, y + 2.15, ZN - 0.9, -Math.PI / 2);   // mur droit : volée qui descend
+      if (k < TOP) sign(lbl + ' \u2013 ' + (k + 1), 0.9, 0.45, CX, y + FLOOR_H / 2 + 1.7, ZB + 0.015, 0);   // demi-palier
+    }
+    if (!realLanding) {                            // autres étages : ascenseur et porte fermés
       box(SHX * 2, H, 0.04, mWall, CX, y + H / 2, Z0 + 0.02);
       box(1.5, 2.3, 0.03, mSteel, CX, y + 1.15, Z0 + 0.05);
       box(0.015, 2.3, 0.035, mBlack, CX, y + 1.15, Z0 + 0.052);
@@ -323,7 +408,7 @@ export function buildLiftRoom(scene, o) {
   box(COLW, H, 0.06, mWood, CX + SHX + COLW / 2, YB + H / 2, Z0 - 0.03);
 
   [BOTTOM, BASE, TOP].forEach(function(k) {
-    const l = new THREE.PointLight(0xfff0dc, 0.5, 12);
+    const l = new THREE.PointLight(0xffd6a0, 0.35, 12);
     l.position.set(CX, floorY(k) + 2.5, ZB + 0.8);
     root.add(l);
   });
@@ -332,7 +417,9 @@ export function buildLiftRoom(scene, o) {
   // COLLISIONS
   // ==========================================
   function atExit() {
-    return Math.abs(baseNow - floorY(BOTTOM)) < 0.6 || Math.abs(baseNow - floorY(LV)) < 0.6;
+    return Math.abs(baseNow - floorY(BOTTOM)) < 0.6 || Math.abs(baseNow - floorY(LV)) < 0.6 ||
+      (ROOF && Math.abs(baseNow - floorY(TOP)) < 0.6) ||
+      OPEN.some(function(k) { return Math.abs(baseNow - floorY(k)) < 0.6; });
   }
   function atBottom() { return baseNow < floorY(BOTTOM) + 0.5; }
   function atTop() { return baseNow > floorY(TOP) - 0.5; }
@@ -363,12 +450,41 @@ export function buildLiftRoom(scene, o) {
     // pas de descente au rez-de-chaussée, pas de montée au dernier étage
     physics.add({ x0: CX + SHX, x1: X1, z0: ZE, z1: Z0, active: atBottom });
     physics.add({ x0: X0, x1: CX - SHX, z0: ZE, z1: ZN, active: atTop });
+    // étages ouverts : mur du sas avec la porte (valable seulement à cet étage)
+    openDoors.forEach(function(d) {
+      const zz = Z0 + LD;
+      physics.add({ x0: X0, x1: CX - DW / 2, z0: zz - 0.1, z1: zz + 0.1, level: d.k });
+      physics.add({ x0: CX + DW / 2, x1: X1, z0: zz - 0.1, z1: zz + 0.1, level: d.k });
+      physics.add({ x0: CX - DW / 2, x1: CX + DW / 2, z0: zz - 0.1, z1: zz + 0.1, level: d.k,
+        active: function() { return d.t < 0.3; } });
+    });
   }
+
+  // clic sur la porte d'un étage ouvert
+  function pickSas(ev) {
+    if (!openDoors.length) return null;
+    const r = canvas.getBoundingClientRect();
+    mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    for (let i = 0; i < openDoors.length; i++) {
+      const hits = raycaster.intersectObject(openDoors[i].leaf, true);
+      if (hits.length && hits[0].distance < 3.4) return openDoors[i];
+    }
+    return null;
+  }
+  canvas.addEventListener('mousemove', function(ev) { if (pickSas(ev)) canvas.style.cursor = 'pointer'; });
+  canvas.addEventListener('click', function(ev) { const d = pickSas(ev); if (d) d.target = d.target ? 0 : 1; });
 
   function update(dt) {
     if (doorT < doorTarget) doorT = Math.min(doorTarget, doorT + dt / 0.8);
     else if (doorT > doorTarget) doorT = Math.max(doorTarget, doorT - dt / 0.8);
     hinge.rotation.y = OPEN_ANGLE * doorT * doorT * (3 - 2 * doorT);
+    openDoors.forEach(function(d) {
+      if (d.t < d.target) d.t = Math.min(d.target, d.t + dt / 0.8);
+      else if (d.t > d.target) d.t = Math.max(d.target, d.t - dt / 0.8);
+      d.hinge.rotation.y = -OPEN_ANGLE * d.t * d.t * (3 - 2 * d.t);     // s'ouvre vers l'étage (z croissant)
+    });
   }
 
   return {
@@ -380,6 +496,9 @@ export function buildLiftRoom(scene, o) {
     wallH: H,
     landingWidth: SHX * 2,
     bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, zBack: ZB, yBottom: YB, yTop: YT, landingZ: Z0 + LD },
+    entry: { x: CX, w: DW, h: DH },                       // ouverture du sas des étages ouverts (floor7.js y découpe son mur)
+    sasDoor: function(k) { for (let i = 0; i < openDoors.length; i++) if (openDoors[i].k === k) return openDoors[i]; return null; },
+    roofExit: ROOF ? { x: CX, z: Z0 + LD, w: ROOF_DOOR_W, h: ROOF_DOOR_H, y: floorY(TOP) } : null,
     isInside: function(x, z) { return x > X0 && x < X1 && z > Z0 && z < Z1; },
     isInStairs: function(x, z) { return x >= X0 && x <= X1 && z >= ZB && z < Z0; },
     door: {
