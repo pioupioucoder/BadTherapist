@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 html{overflow-x:hidden;-webkit-text-size-adjust:100%}
 body{margin:0;padding:0;background:#efe9da;color:#201b14;font:17px/1.6 Georgia,'Times New Roman',serif;overflow-x:hidden;touch-action:pan-y}
-#chat{max-width:680px;margin:0 auto;padding:18px 16px 60px}
+#chat{max-width:680px;margin:0 auto;padding:18px 30px 60px 16px}
 #chat>h2{font:600 13px/1.4 'Courier New',monospace;letter-spacing:.5px;color:#5a4e38;text-align:center;margin:4px 0 22px;padding-bottom:12px;border-bottom:1px solid #c7bb9c}
 .msg{display:flex;flex-direction:column;margin:0 0 10px;max-width:86%}
 .msg.a{align-items:flex-start;margin-right:auto}
@@ -13,9 +13,9 @@ body{margin:0;padding:0;background:#efe9da;color:#201b14;font:17px/1.6 Georgia,'
 .msg.a blockquote{background:#fbf8ef;border-top-left-radius:4px;box-shadow:0 1px 2px rgba(60,45,20,.18)}
 .msg.b blockquote{background:#dfe6f2;border-top-right-radius:4px;box-shadow:0 1px 2px rgba(30,45,80,.18)}
 .msg a{color:#2d4a86;font-size:13px;font-family:'Courier New',monospace;overflow-wrap:anywhere;word-break:break-all}
-::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:#a89a78;border-radius:5px}::-webkit-scrollbar-track{background:#e3dac3}
+html{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{display:none}#sb{position:fixed;top:6px;right:4px;bottom:6px;width:20px;background:rgba(110,92,56,.16);border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;z-index:50}#sbt{position:absolute;left:3px;right:3px;top:0;height:44px;background:#8f7f5c;border-radius:8px;opacity:.85}#sb:hover #sbt,#sb.drag #sbt{opacity:1;background:#6f6040}
 </style></head><body><div id="chat"><h2>
-            CallmeZephyrofficial and youremuforever (last message sent 2026/01/28 19:16:11)
+            CallmeZephyrofficial and youremuforever (last message sent 2026)
     </h2>
 
     
@@ -20078,4 +20078,25 @@ THANK YOU CREANTZY :3</blockquote></div>
 
 
             <div class="msg b"><div class="who">CallmeZephyrofficial</div><blockquote>Reacted ❤️ to ❤️🧡💛💚💙💜🖤you&#39;re welcome pookie !!!</blockquote></div>
-</div></body></html>
+</div><div id="sb"><div id="sbt"></div></div>
+<script>
+(function(){
+  var sb=document.getElementById('sb'), th=document.getElementById('sbt'), de=document.documentElement, drag=false, off=0;
+  function dims(){var tH=sb.clientHeight, vh=de.clientHeight, sh=Math.max(de.scrollHeight,1), max=Math.max(sh-vh,1);
+    var thH=Math.max(44, Math.min(tH, tH*vh/sh)); return {tH:tH,max:max,thH:thH,room:Math.max(tH-thH,1)};}
+  function place(){var d=dims(); th.style.height=d.thH+'px'; th.style.top=(window.pageYOffset/d.max*d.room)+'px';}
+  function goTo(y){var d=dims(), r=(y-sb.getBoundingClientRect().top-off)/d.room; r=Math.min(1,Math.max(0,r)); window.scrollTo(0,r*d.max); place();}
+  sb.addEventListener('pointerdown',function(e){
+    var d=dims(), tr=th.getBoundingClientRect();
+    if(e.clientY>=tr.top && e.clientY<=tr.bottom){off=e.clientY-tr.top;} else {off=d.thH/2;}   // clic sur la piste : le curseur saute à cet endroit
+    drag=true; sb.classList.add('drag'); try{sb.setPointerCapture(e.pointerId);}catch(x){}
+    goTo(e.clientY); e.preventDefault();
+  });
+  sb.addEventListener('pointermove',function(e){ if(drag){goTo(e.clientY); e.preventDefault();} });
+  function end(){drag=false; sb.classList.remove('drag');}
+  sb.addEventListener('pointerup',end); sb.addEventListener('pointercancel',end);
+  window.addEventListener('scroll',function(){ if(!drag) place(); },{passive:true});
+  window.addEventListener('resize',place); place();
+})();
+</script>
+</body></html>

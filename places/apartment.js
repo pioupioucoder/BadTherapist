@@ -8,6 +8,7 @@ import { createWindowView } from './portail.js';
 import { buildBedroom, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './bedroom.js';
 import { buildBathroom } from './bathroom.js';
 import { buildFourooms } from './fourooms.js';
+import { buildLiftRoom } from './liftroom.js';
 import './dreambedroom.js';   // le rêve (window.BadTherapistDream), appelé quand le joueur s'endort
 
 // ==========================================
@@ -15,7 +16,7 @@ import './dreambedroom.js';   // le rêve (window.BadTherapistDream), appelé qu
 // ==========================================
 // C'est le monde par défaut (world_base.html charge ce fichier quand on ne précise pas ?world=).
 // Il assemble les lieux et gère ce qui les relie :
-//   chambre (bedroom.js) -> couloir (corridor.js) -> ascenseur (elevator.js) -> hall (rdc.js) -> rue (outside.js)
+//   chambre (bedroom.js) -> couloir (corridor.js) -> salle ascenseur + escalier (liftroom.js, elevator.js) -> hall (rdc.js) -> rue (outside.js)
 // + les collisions du joueur, les étages, le son de la télé selon l'endroit, la sauvegarde, la carte.
 // La vue par la fenêtre de la chambre est dans windowview.js.
 
@@ -51,10 +52,22 @@ export function buildWorld(scene, opts) {
     addBedroomColliders(physics);
 
     // ─── COULOIR + ASCENSEUR + REZ-DE-CHAUSSÉE ──────────────────────
-    const corridor = buildCorridor(scene, { wallH: WALL_H, nearZ: 0, farWall: false, physics: physics, level: 6, skipDoors: [-2.5, -7.5] });
-    const ELEV_Z = -26;   // mur du fond du couloir (nearZ - longueur du couloir)
+    // Couloir : seulement 2 portes sur les côtés, face à face (z local 2.5, près de la chambre), + la porte du fond :
+    //   gauche = chambre dreamcore (fourooms) | droite = salle de bain | bout du couloir = salle ascenseur + escalier
+    const corridor = buildCorridor(scene, { wallH: WALL_H, nearZ: 0, physics: physics, level: 6,
+        skipDoors: [2.5], blankDoors: [-7.5, -2.5, 7.5], farGap: true });
+
+    // Salle ascenseur : derrière la porte du bout du couloir, là où était l'ascenseur (x = 0, mur du fond z = -26).
+    // La pièce est derrière ce mur ; le hall du RDC est exactement en dessous, l'escalier à côté (à droite).
+    const HALL_X = 0;                  // axe de l'ascenseur et du hall
+    const CORR_END_Z = -26;            // mur du fond du couloir = mur sud de la salle ascenseur
+    const ELEV_Z = CORR_END_Z - 8;     // mur de l'ascenseur (fond de la salle ascenseur, z = -34)
+    const STREET_DX = 400;             // la rue est une copie placée à l'écart en x
+    const STREET_Z = 8.8;
+    const STREET_DOOR_Z = -26 + 11;    // z monde de la porte de l'immeuble côté rue (inchangé)
 
     const elevator = buildElevator(scene, {
+        x: HALL_X,
         z: ELEV_Z,
         camera: camera,
         canvas: canvas,
@@ -65,20 +78,27 @@ export function buildWorld(scene, opts) {
         startLevel: 6,
         enabledFloors: [0, 6]       // pour le moment : RDC et l'étage actuel
     });
-    elevator.addLanding({ level: 6, width: 5, wallH: WALL_H, wallMaterial: corridor.wallMaterial });
+    elevator.addLanding({ level: 6, width: 6, wallH: WALL_H, wallMaterial: corridor.wallMaterial });
 
-    // Salle de bain : porte de droite du couloir
-    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -15.5, level: 6 });
+    const lift = buildLiftRoom(scene, {
+        camera: camera, canvas: canvas, physics: physics, level: 6,
+        wallH: WALL_H, wallMaterial: corridor.wallMaterial,
+        x0: HALL_X - 3, x1: HALL_X + 3, z0: ELEV_Z, z1: CORR_END_Z,
+        doorX: HALL_X, stairDoorZ: ELEV_Z + 0.75,
+        floorH: FLOOR_H, baseFloor: FLOOR_NUMBER, bottomFloor: 0, topFloor: 8
+    });
 
-    // Chambre dreamcore (fourooms.js) : porte de gauche tout au fond du couloir (z local -7.5, doorIndex 0).
-    // Elle se cale toute seule sur le trou du mur grâce à corridor.root.
-    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 0, level: 6 });
+    // Salle de bain : porte de droite du couloir, face à la porte de la chambre dreamcore (z local 2.5)
+    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -13 + 2.5, level: 6 });
+
+    // Chambre dreamcore (fourooms.js) : porte de gauche (doorIndex 2 = z local 2.5).
+    // legacyIndex 0 : garde la sauvegarde de l'ancienne porte.
+    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6 });
 
     // ─── LA RUE (copie réelle de immeuble.js, placée à l'écart) ──────
     // L'entrée de l'immeuble est alignée sur la porte du hall : même z, décalage en x seulement.
-    const STREET_DX = 400;
     const streetRoot = new THREE.Group();
-    streetRoot.position.set(STREET_DX, LEVEL_Y[0], 8.8);
+    streetRoot.position.set(STREET_DX, LEVEL_Y[0], STREET_Z);
     scene.add(streetRoot);
     const street = buildOutside(streetRoot, {
         nightBoost: 1,
@@ -92,14 +112,13 @@ export function buildWorld(scene, opts) {
         onTeleport: function() { lastX = null; lastZ = null; snapY = true; },
         // La forêt n'est dessinée qu'autour du joueur
         getFocus: function() {
-            if (camera.position.x > 100) return { x: camera.position.x - STREET_DX, z: camera.position.z - 8.8 };
+            if (camera.position.x > 100) return { x: camera.position.x - STREET_DX, z: camera.position.z - STREET_Z };
             return { x: 0, z: -24 };
         }
     });
     const streetLights = [];
     streetRoot.traverse(function(o) { if (o.isPointLight && !o.userData.keep) streetLights.push(o); });
     streetLights.forEach(function(l) { l.parent.remove(l); });   // on économise les lumières (sauf celle de la maison de travail)
-    const STREET_Z = 8.8;
     // On ne traverse pas la façade (sauf par l'entrée)
     physics.add({ x0: STREET_DX - 12, x1: STREET_DX - 1.4, z0: -24.8, z1: -15.7, level: 0 });
     physics.add({ x0: STREET_DX + 1.4, x1: STREET_DX + 12, z0: -24.8, z1: -15.7, level: 0 });
@@ -120,15 +139,17 @@ export function buildWorld(scene, opts) {
         if (interior && interior.npcNearDoor()) return true;    // un PNJ s'approche de la porte (hall ou rue)
         if (playerLevel !== 0) return false;
         const px = camera.position.x, pz = camera.position.z;
-        const lx = px > 100 ? px - STREET_DX : px;
-        return Math.abs(lx) < 3.2 && Math.abs(pz - rdc.doorZ) < 4.5;
+        if (px > 100) return Math.abs(px - STREET_DX) < 3.2 && Math.abs(pz - STREET_DOOR_Z) < 4.5;
+        return Math.abs(px - HALL_X) < 3.2 && Math.abs(pz - rdc.doorZ) < 4.5;
     }
 
     const rdc = buildGroundFloor(scene, {
         isNear: nearEntrance,
-        y: LEVEL_Y[0], z: ELEV_Z, physics: physics, level: 0,
+        x: HALL_X, y: LEVEL_Y[0], z: ELEV_Z, physics: physics, level: 0,
+        sideDoor: { z: ELEV_Z + 0.75, w: 1.2, h: 2.3 },      // passage vers l'escalier (mur droit)
         scene: scene, renderer: renderer, camera: camera, canvas: canvas,
-        streetOffsetX: STREET_DX,
+        streetOffsetX: STREET_DX - HALL_X,                  // hall -> rue : décalage x
+        streetOffsetZ: STREET_DOOR_Z - (ELEV_Z + 11),       // hall -> rue : décalage z
         // Vue à travers la porte vitrée : on masque l'entrée / le corps de l'immeuble
         // (la caméra est "dans" l'immeuble, ils bouchaient la porte) et on dessine la neige
         portalHide: [street.main],
@@ -136,18 +157,21 @@ export function buildWorld(scene, opts) {
     });
     elevator.addLanding({ level: 0, width: rdc.width, wallH: rdc.wallH, wallMaterial: rdc.wallMaterial });
     // Lieux, objets et points de passage de l'immeuble pour les PNJ (porte, ascenseur) : tout se déclare dans building-feature.js
-    interior = registerBuilding({ rdc: rdc, elevator: elevator, ELEV_Z: ELEV_Z, LEVEL_Y: LEVEL_Y, scene: scene, STREET_DX: STREET_DX, STREET_Z: STREET_Z });
+    interior = registerBuilding({ rdc: rdc, elevator: elevator, ELEV_Z: ELEV_Z, LEVEL_Y: LEVEL_Y, scene: scene, STREET_DX: STREET_DX, STREET_Z: STREET_Z,
+        ELEV_X: HALL_X, HALL_TO_STREET_DX: STREET_DX - HALL_X, HALL_TO_STREET_DZ: STREET_DOOR_Z - (ELEV_Z + 11) });
     elevator.setHold(function(level) { return interior.npcInDoorway(level); });
     // Côté rue : la porte de l'immeuble est fermée tant que la porte automatique n'est pas ouverte
-    physics.add({ x0: STREET_DX - 1.4, x1: STREET_DX + 1.4, z0: -16.4, z1: -15.5, level: 0,
+    physics.add({ x0: STREET_DX - 1.4, x1: STREET_DX + 1.4, z0: STREET_DOOR_Z - 1.4, z1: STREET_DOOR_Z - 0.5, level: 0,
         active: function() { return !rdc.door.isOpen(); } });
 
     // Zones sans neige : la chambre, le couloir, la gaine d'ascenseur et le hall
     if (snow) {
         snow.excludeBox(-8.6, -0.6, -0.4, 8.6, WALL_H + 0.3, HALF_D + 0.04);                 // chambre
-        snow.excludeBox(-2.8, -0.6, ELEV_Z - 0.1, 2.8, WALL_H + 0.3, 0.4);                   // couloir
-        snow.excludeBox(-1.7, LEVEL_Y[0] - 0.3, ELEV_Z - 3.2, 1.7, 4.4, ELEV_Z + 0.2);       // gaine + cabine
-        snow.excludeBox(-3.2, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, 3.2, LEVEL_Y[0] + 3.6, rdc.doorZ - 0.05);   // hall
+        snow.excludeBox(-2.8, -0.6, CORR_END_Z - 0.1, 2.8, WALL_H + 0.3, 0.4);                // couloir
+        snow.excludeBox(HALL_X - 3.1, -0.6, ELEV_Z - 0.1, HALL_X + 3.1, WALL_H + 0.3, CORR_END_Z + 0.1);   // salle ascenseur
+        snow.excludeBox(HALL_X + 2.9, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, HALL_X + 6.4, lift.bounds.yTop + 0.3, lift.bounds.zs + 0.2);   // cage d'escalier
+        snow.excludeBox(HALL_X - 1.7, LEVEL_Y[0] - 0.3, ELEV_Z - 3.2, HALL_X + 1.7, 4.4, ELEV_Z + 0.2);   // gaine + cabine
+        snow.excludeBox(HALL_X - 3.2, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, HALL_X + 3.2, LEVEL_Y[0] + 3.6, rdc.doorZ - 0.05);   // hall
     }
 
     let playerLevel = FLOOR_NUMBER;
@@ -168,7 +192,10 @@ export function buildWorld(scene, opts) {
                     const d = Math.hypot(px - tv.x, pz - tv.z);
                     return { gain: 1 - 0.3 * Math.min(1, d / 14), cut: 20000 };
                 }
-                if (pz > -26 && Math.abs(px) < 3.2) {            // couloir
+                if (px > HALL_X - 3.2 && px < HALL_X + 6.5 && pz < CORR_END_Z && pz > ELEV_Z - 0.2) {   // salle ascenseur / escalier (étouffé)
+                    return { gain: 0.15, cut: 900 };
+                }
+                if (pz > CORR_END_Z && Math.abs(px) < 3.2) {     // couloir
                     const t = Math.min(1, -pz / 26);
                     return { gain: 0.5 - 0.25 * t, cut: 1800 - 700 * t };
                 }
@@ -178,7 +205,8 @@ export function buildWorld(scene, opts) {
     }
     let wasDriving = false;
     let lastX = null, lastZ = null;
-    let smoothY = null;      // hauteur lissée du joueur (collines)
+    let smoothY = null;      // hauteur lissée du joueur (collines, escalier)
+    let curBaseY = LEVEL_Y[FLOOR_NUMBER];   // hauteur des pieds au sol (sert à trouver la bonne marche)
     let snapY = true;
     const PLAYER_R = 0.3;
 
@@ -250,11 +278,13 @@ export function buildWorld(scene, opts) {
         }
         // Porte du hall <-> rue (téléportation à travers la porte)
         if (playerLevel === 0) {
-            if (px < 100 && Math.abs(px) < 1.0 && pz > rdc.doorZ + 0.1 && rdc.door.isOpen()) {
-                px += STREET_DX;                                   // on sort devant l'immeuble
+            if (px < 100 && Math.abs(px - HALL_X) < 1.0 && pz > rdc.doorZ + 0.1 && rdc.door.isOpen()) {
+                px += STREET_DX - HALL_X;                          // on sort devant l'immeuble
+                pz += STREET_DOOR_Z - rdc.doorZ;
                 snapY = true;
-            } else if (px > 100 && Math.abs(px - STREET_DX) < 1.3 && pz < rdc.doorZ - 0.15 && rdc.door.isOpen()) {
-                px -= STREET_DX;                                   // on rentre dans le hall
+            } else if (px > 100 && Math.abs(px - STREET_DX) < 1.3 && pz < STREET_DOOR_Z - 0.15 && rdc.door.isOpen()) {
+                px -= STREET_DX - HALL_X;                          // on rentre dans le hall
+                pz += rdc.doorZ - STREET_DOOR_Z;
                 rdc.door.setOpen(true);
                 snapY = true;
             }
@@ -276,6 +306,7 @@ export function buildWorld(scene, opts) {
         const insideNow = elevator.isInsideCab(px, pz);
         const inStreet = playerLevel === 0 && px > 100;
         let baseY;
+        let onStairs = false;
         if (insideNow) {
             baseY = elevator.getCabY();
             snapY = true;
@@ -284,9 +315,19 @@ export function buildWorld(scene, opts) {
             baseY = LEVEL_Y[0] + street.walkHeight(px - STREET_DX, pz - STREET_Z);
         } else {
             baseY = LEVEL_Y[playerLevel];
+            // Cage d'escalier (du RDC à l'étage 8) : la hauteur suit les marches
+            const sy = (px < 100) ? lift.stairSurface(px, pz, curBaseY) : null;
+            if (sy !== null) {
+                baseY = sy;
+                onStairs = true;
+                // le niveau de collision bascule en bas / en haut de l'escalier
+                if (sy < LEVEL_Y[0] + 0.2) playerLevel = 0;
+                else if (sy > LEVEL_Y[FLOOR_NUMBER] - 0.2) playerLevel = FLOOR_NUMBER;
+            }
         }
+        curBaseY = baseY;
         const targetY = baseY + 1.7;
-        if (smoothY === null || snapY || !inStreet) {
+        if (smoothY === null || snapY || !(inStreet || onStairs)) {
             smoothY = targetY;
             snapY = false;
         } else {
@@ -295,7 +336,7 @@ export function buildWorld(scene, opts) {
         camera.position.y = smoothY;
 
         // La neige tombe depuis le sol sous le joueur
-        if (snow) snow.setBaseY(inStreet ? smoothY - 1.7 : LEVEL_Y[playerLevel]);
+        if (snow) snow.setBaseY((inStreet || onStairs) ? smoothY - 1.7 : LEVEL_Y[playerLevel]);
     }
 
     // ─── LA CHAMBRE (bedroom.js) ─────────────────────────────────────
@@ -343,6 +384,7 @@ export function buildWorld(scene, opts) {
             playerLevel = 0;                                           // on est dans la rue, au rez-de-chaussée
             camera.position.set(x + STREET_DX, LEVEL_Y[0] + h + 1.7, z + STREET_Z);
             lastX = null; lastZ = null; smoothY = null; snapY = true;
+            curBaseY = LEVEL_Y[0] + h;
             return true;
         },
 
@@ -383,6 +425,7 @@ export function buildWorld(scene, opts) {
             physics.level = playerLevel;
             lastX = null; lastZ = null;
             snapY = true;
+            curBaseY = LEVEL_Y[playerLevel];
             if (playerLevel === 0 && x < 100) rdc.door.setOpen(false);
             // Interrupteur de la chambre : lumière éteinte + inscriptions, comme on l'avait laissé
             if (extra && extra.lights !== undefined) bedroom.setDark(!!extra.lights);
@@ -396,6 +439,7 @@ export function buildWorld(scene, opts) {
         update(dt, time) {
             bedroom.update(dt, time);
             elevator.update(dt);
+            lift.update(dt);
             if (window._tvAudioUpdate) {
                 const ta = tvAudioTarget();
                 window._tvAudioUpdate(dt, ta.gain, ta.cut);

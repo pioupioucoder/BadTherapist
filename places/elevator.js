@@ -9,7 +9,7 @@ import * as THREE from 'three';
 //  - les collisions de la cabine et des murs du palier
 //
 // Utilisation (voir bedroom.js) :
-//   const elevator = buildElevator(scene, { z, camera, canvas, physics, levels, startLevel });
+//   const elevator = buildElevator(scene, { z, x /* optionnel : axe, 0 par défaut */, camera, canvas, physics, levels, startLevel });
 //   elevator.addLanding({ level, width, wallH, wallMaterial });   // un par étage desservi
 //   elevator.update(dt);                                          // à chaque frame
 
@@ -20,6 +20,7 @@ export function buildElevator(parent, opts) {
   const physics = opts.physics;
 
   const WALL_Z = opts.z;                       // plan du mur d'ascenseur (z monde)
+  const X0 = opts.x || 0;                      // axe de l'ascenseur (x monde) : 0 par défaut, décalable
   const FLOOR_H = opts.floorH || 3.15;         // hauteur d'un étage
   const BASE_FLOOR = opts.baseFloor || 6;      // numéro d'étage situé à y = 0
   const LEVELS = opts.levels;                  // { 6: { y: 0 }, 0: { y: -18.9 } }
@@ -139,7 +140,7 @@ export function buildElevator(parent, opts) {
   // ==========================================
 
   const cab = new THREE.Group();
-  cab.position.set(0, LEVELS[state.level].y, ZC);
+  cab.position.set(X0, LEVELS[state.level].y, ZC);
   parent.add(cab);
 
   // Sol / plafond
@@ -370,7 +371,7 @@ export function buildElevator(parent, opts) {
     const y = LEVELS[L].y;
 
     const g = new THREE.Group();
-    g.position.set(0, y, WALL_Z);
+    g.position.set(X0, y, WALL_Z);
     parent.add(g);
 
     // Mur avec ouverture pour la porte (face visible côté couloir)
@@ -426,10 +427,10 @@ export function buildElevator(parent, opts) {
 
     // Collisions du palier
     if (physics) {
-      physics.add({ x0: -W / 2 - 0.6, x1: -DW / 2, z0: WALL_Z - 0.2, z1: WALL_Z + 0.15, level: L });
-      physics.add({ x0: DW / 2, x1: W / 2 + 0.6, z0: WALL_Z - 0.2, z1: WALL_Z + 0.15, level: L });
+      physics.add({ x0: X0 - W / 2 - 0.6, x1: X0 - DW / 2, z0: WALL_Z - 0.2, z1: WALL_Z + 0.15, level: L });
+      physics.add({ x0: X0 + DW / 2, x1: X0 + W / 2 + 0.6, z0: WALL_Z - 0.2, z1: WALL_Z + 0.15, level: L });
       physics.add({
-        x0: -DW / 2, x1: DW / 2, z0: WALL_Z - 0.2, z1: WALL_Z + 0.2, level: L,
+        x0: X0 - DW / 2, x1: X0 + DW / 2, z0: WALL_Z - 0.2, z1: WALL_Z + 0.2, level: L,
         active: function() { return !(state.level === L && !state.moving && state.doorState > 0.85); }
       });
     }
@@ -444,19 +445,19 @@ export function buildElevator(parent, opts) {
 
   const zBack = ZC - CD / 2;
   if (physics) {
-    physics.add({ x0: -CW / 2 - 0.5, x1: -CW / 2, z0: zBack - 0.5, z1: CAB_Z1 + 0.1 });
-    physics.add({ x0: CW / 2, x1: CW / 2 + 0.5, z0: zBack - 0.5, z1: CAB_Z1 + 0.1 });
-    physics.add({ x0: -CW / 2 - 0.5, x1: CW / 2 + 0.5, z0: zBack - 0.5, z1: zBack });
-    physics.add({ x0: -CW / 2 - 0.5, x1: -DW / 2, z0: CAB_Z1, z1: CAB_Z1 + 0.3 });
-    physics.add({ x0: DW / 2, x1: CW / 2 + 0.5, z0: CAB_Z1, z1: CAB_Z1 + 0.3 });
+    physics.add({ x0: X0 - CW / 2 - 0.5, x1: X0 - CW / 2, z0: zBack - 0.5, z1: CAB_Z1 + 0.1 });
+    physics.add({ x0: X0 + CW / 2, x1: X0 + CW / 2 + 0.5, z0: zBack - 0.5, z1: CAB_Z1 + 0.1 });
+    physics.add({ x0: X0 - CW / 2 - 0.5, x1: X0 + CW / 2 + 0.5, z0: zBack - 0.5, z1: zBack });
+    physics.add({ x0: X0 - CW / 2 - 0.5, x1: X0 - DW / 2, z0: CAB_Z1, z1: CAB_Z1 + 0.3 });
+    physics.add({ x0: X0 + DW / 2, x1: X0 + CW / 2 + 0.5, z0: CAB_Z1, z1: CAB_Z1 + 0.3 });
     physics.add({
-      x0: -DW / 2, x1: DW / 2, z0: CAB_Z1 - 0.2, z1: CAB_Z1 + 0.35,
+      x0: X0 - DW / 2, x1: X0 + DW / 2, z0: CAB_Z1 - 0.2, z1: CAB_Z1 + 0.35,
       active: function() { return !(state.doorState > 0.85); }
     });
   }
 
   function isInsideCab(x, z) {
-    return Math.abs(x) < CW / 2 && z < CAB_Z1 && z > CAB_Z1 - CD;
+    return Math.abs(x - X0) < CW / 2 && z < CAB_Z1 && z > CAB_Z1 - CD;
   }
 
   // ==========================================
@@ -618,9 +619,9 @@ export function buildElevator(parent, opts) {
     // Fermeture automatique (pas tant que quelqu'un est dans l'embrasure)
     if (state.doorTarget === 1 && !state.moving) {
       const px = camera.position.x, pz = camera.position.z;
-      const inCabDoorway = isInsideCab(px, pz) && pz > CAB_Z1 - 0.9 && Math.abs(px) < 0.8;
+      const inCabDoorway = isInsideCab(px, pz) && pz > CAB_Z1 - 0.9 && Math.abs(px - X0) < 0.8;
       const inLandingDoorway = physics && physics.level === state.level &&
-        Math.abs(px) < 0.8 && pz >= CAB_Z1 && pz < WALL_Z + 1.0;
+        Math.abs(px - X0) < 0.8 && pz >= CAB_Z1 && pz < WALL_Z + 1.0;
       const inDoorway = inCabDoorway || inLandingDoorway || (holdFn ? !!holdFn(state.level) : false);
       if (inDoorway) state.doorTimer = Math.max(state.doorTimer, 1.5);
       state.doorTimer -= dt;

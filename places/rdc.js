@@ -8,7 +8,7 @@ import * as THREE from 'three';
 // est donc une vraie cabine qui descend dans une vraie gaine.
 //
 // Utilisation (voir bedroom.js) :
-//   const rdc = buildGroundFloor(scene, { y: -18.9, z: -26, physics, level: 0,
+//   const rdc = buildGroundFloor(scene, { x: 5.5, y: -18.9, z: -19.5, physics, level: 0, sideDoor: { z: -18.75, w: 1.2, h: 2.3 },
 //                                         scene, renderer, camera, canvas, streetOffsetX: 400 });
 //
 // CORRECTIF PORTE : à travers la porte, on voit maintenant la rue en temps réel.
@@ -22,17 +22,20 @@ import * as THREE from 'three';
 export function buildGroundFloor(parent, opts) {
 
   const Y = opts.y;
+  const X0 = opts.x || 0;            // axe du hall (x monde)
   const Z0 = opts.z;                 // mur de l'ascenseur
   const LEVEL = opts.level === undefined ? 0 : opts.level;
   const physics = opts.physics;
-  const STREET_DX = opts.streetOffsetX || 400;
+  const STREET_DX = opts.streetOffsetX || 400;   // décalage x : porte du hall -> entrée de la rue
+  const STREET_DZ = opts.streetOffsetZ || 0;     // décalage z : idem (0 si le hall et la rue sont alignés en z)
+  const SIDE = opts.sideDoor || null;            // { z, w, h } : passage dans le mur droit (escalier)
   const W = 6;
   const LEN = 11;
   const H = opts.wallH || 3.2;
   const Z1 = Z0 + LEN;               // mur de l'entrée
 
   const root = new THREE.Group();
-  root.position.y = Y;
+  root.position.set(X0, Y, 0);
   parent.add(root);
 
   // ==========================================
@@ -108,11 +111,38 @@ export function buildGroundFloor(parent, opts) {
   plane(W, LEN, mCeil, 0, H, zMid, Math.PI / 2);
 
   plane(LEN, H, mWall, -W / 2, H / 2, zMid, 0, Math.PI / 2);
-  plane(LEN, H, mWall, W / 2, H / 2, zMid, 0, -Math.PI / 2);
+  if (!SIDE) {
+    plane(LEN, H, mWall, W / 2, H / 2, zMid, 0, -Math.PI / 2);
+  } else {
+    // Mur droit percé d'un passage vers l'escalier
+    const a = SIDE.z - SIDE.w / 2, b = SIDE.z + SIDE.w / 2;
+    plane(a - Z0, H, mWall, W / 2, H / 2, (Z0 + a) / 2, 0, -Math.PI / 2);
+    plane(Z1 - b, H, mWall, W / 2, H / 2, (b + Z1) / 2, 0, -Math.PI / 2);
+    plane(SIDE.w, H - SIDE.h, mWall, W / 2, SIDE.h + (H - SIDE.h) / 2, SIDE.z, 0, -Math.PI / 2);
+    box(0.12, SIDE.h, 0.08, mMetalDark, W / 2 - 0.04, SIDE.h / 2, a - 0.04);
+    box(0.12, SIDE.h, 0.08, mMetalDark, W / 2 - 0.04, SIDE.h / 2, b + 0.04);
+    box(0.12, 0.08, SIDE.w + 0.16, mMetalDark, W / 2 - 0.04, SIDE.h + 0.04, SIDE.z);
+    // Panneau « STAIRS » au-dessus du passage
+    const stc = canvasTex(128, 48, function(g, w, h) {
+      g.fillStyle = '#1c5a34'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#f2f2f2'; g.font = 'bold 28px monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STAIRS', w / 2, h / 2 + 1);
+    });
+    const stSign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.22), new THREE.MeshBasicMaterial({ map: stc }));
+    stSign.rotation.y = -Math.PI / 2;
+    stSign.position.set(W / 2 - 0.02, SIDE.h + 0.3, SIDE.z);
+    root.add(stSign);
+  }
 
   // Plinthes
   box(0.05, 0.12, LEN, mTrim, -W / 2 + 0.025, 0.06, zMid);
-  box(0.05, 0.12, LEN, mTrim, W / 2 - 0.025, 0.06, zMid);
+  if (!SIDE) {
+    box(0.05, 0.12, LEN, mTrim, W / 2 - 0.025, 0.06, zMid);
+  } else {
+    const pa = SIDE.z - SIDE.w / 2, pb = SIDE.z + SIDE.w / 2;
+    box(0.05, 0.12, pa - Z0, mTrim, W / 2 - 0.025, 0.06, (Z0 + pa) / 2);
+    box(0.05, 0.12, Z1 - pb, mTrim, W / 2 - 0.025, 0.06, (pb + Z1) / 2);
+  }
 
   // ==========================================
   // PORTE D'ENTRÉE : double porte vitrée coulissante + vue sur la rue
@@ -239,6 +269,7 @@ export function buildGroundFloor(parent, opts) {
         outCam.updateProjectionMatrix();
         outCam.position.copy(camera.position);
         outCam.position.x += STREET_DX;
+        outCam.position.z += STREET_DZ;
         outCam.quaternion.copy(camera.quaternion);
         outCam.updateMatrixWorld(true);
 
@@ -325,16 +356,24 @@ export function buildGroundFloor(parent, opts) {
   // ==========================================
 
   if (physics) {
-    physics.add({ x0: -W / 2 - 0.6, x1: -W / 2, z0: Z0 - 0.6, z1: Z1 + 0.6, level: LEVEL });
-    physics.add({ x0: W / 2, x1: W / 2 + 0.6, z0: Z0 - 0.6, z1: Z1 + 0.6, level: LEVEL });
-    physics.add({ x0: -W / 2 - 0.6, x1: -doorW / 2, z0: Z1 - 0.1, z1: Z1 + 0.6, level: LEVEL });
-    physics.add({ x0: doorW / 2, x1: W / 2 + 0.6, z0: Z1 - 0.1, z1: Z1 + 0.6, level: LEVEL });
+    physics.add({ x0: X0 - W / 2 - 0.6, x1: X0 - W / 2, z0: Z0 - 0.6, z1: Z1 + 0.6, level: LEVEL });
+    if (!SIDE) {
+      physics.add({ x0: X0 + W / 2, x1: X0 + W / 2 + 0.6, z0: Z0 - 0.6, z1: Z1 + 0.6, level: LEVEL });
+    } else {
+      // Mur mince : de l'autre côté il y a l'escalier (praticable), pas du vide
+      physics.add({ x0: X0 + W / 2 - 0.05, x1: X0 + W / 2 + 0.05, z0: Z0 - 0.6, z1: SIDE.z - SIDE.w / 2, level: LEVEL });
+      physics.add({ x0: X0 + W / 2 - 0.05, x1: X0 + W / 2 + 0.05, z0: SIDE.z + SIDE.w / 2, z1: Z1 + 0.6, level: LEVEL });
+    }
+    physics.add({ x0: X0 - W / 2 - 0.6, x1: X0 - doorW / 2, z0: Z1 - 0.1, z1: Z1 + 0.6, level: LEVEL });
+    physics.add({ x0: X0 + doorW / 2, x1: X0 + W / 2 + 0.6, z0: Z1 - 0.1, z1: Z1 + 0.6, level: LEVEL });
     physics.add({
-      x0: -doorW / 2, x1: doorW / 2, z0: Z1 - 0.15, z1: Z1 + 0.15, level: LEVEL,
+      x0: X0 - doorW / 2, x1: X0 + doorW / 2, z0: Z1 - 0.15, z1: Z1 + 0.15, level: LEVEL,
       active: function() { return !(doorState > 0.85); }
-    });  }
+    });
+  }
 
   return {
+    x: X0,
     width: W,
     wallH: H,
     wallMaterial: mWall,

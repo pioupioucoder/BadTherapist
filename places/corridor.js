@@ -142,8 +142,11 @@ export function buildCorridor(parent, opts) {
 
   // Plinthes : elles s'arrêtent de chaque côté des portes (rien ne traverse le seuil)
   const DOOR_GAP = 0.85;   // demi-largeur libre autour du centre de chaque porte
-  const doorZsLeft = [-7.5, 2.5];   // portes sur le mur gauche
-  const doorZsRight = [-2.5, 7.5];  // portes sur le mur droit
+  const doorZsAll = { left: [-7.5, 2.5], right: [-2.5, 2.5, 7.5] };
+  const doorZsLeft = doorZsAll.left;     // portes sur le mur gauche
+  const doorZsRight = doorZsAll.right;   // portes sur le mur droit
+  // opts.blankDoors = [2.5, 7.5] : emplacements SANS porte et SANS trou (mur plein, plinthe continue)
+  const blank = opts.blankDoors || [];
 
   function plinthSide(x, doorZs) {
     let start = -HALL_LEN / 2;
@@ -156,8 +159,9 @@ export function buildCorridor(parent, opts) {
     });
     seg(start, HALL_LEN / 2);
   }
-  plinthSide(-HALL_W / 2 + 0.06, doorZsLeft);
-  plinthSide(HALL_W / 2 - 0.06, doorZsRight);
+  function notBlank(z) { return blank.indexOf(z) === -1; }
+  plinthSide(-HALL_W / 2 + 0.06, doorZsLeft.filter(notBlank));
+  plinthSide(HALL_W / 2 - 0.06, doorZsRight.filter(notBlank));
 
   // Murs latéraux : on y perce un vrai passage là où une pièce a sa porte interactive (skipDoors)
   //   skipDoors: [-2.5] -> salle de bain (mur droit) ; skipDoors: [-2.5, -7.5] -> + pièce de fourooms.js (mur gauche)
@@ -254,7 +258,7 @@ export function buildCorridor(parent, opts) {
   // (la salle de bain construit sa propre porte interactive à cet endroit)
   const skip = opts.skipDoors || [];
   doorPositions.forEach(function(d) {
-    if (skip.indexOf(d.z) !== -1) return;
+    if (skip.indexOf(d.z) !== -1 || blank.indexOf(d.z) !== -1) return;
     makeDoor(d.z, d.facingRight, d.color);
   });
 
@@ -372,7 +376,15 @@ export function buildCorridor(parent, opts) {
   // L'ascenseur (elevator.js) construit lui-même le mur du fond avec sa porte.
   // Mur plein seulement en mode autonome.
   if (opts.farWall !== false) {
-    plane(HALL_W, WALL_H, mWall, 0, WALL_H / 2, Z_FAR, 0, 0);
+    if (opts.farGap) {
+      // Mur du fond percé d'un passage central (porte de la salle ascenseur, construite par liftroom.js)
+      const fw = (HALL_W - GAP_W) / 2;
+      plane(fw, WALL_H, mWall, -(GAP_W / 2 + fw / 2), WALL_H / 2, Z_FAR, 0, 0);
+      plane(fw, WALL_H, mWall, (GAP_W / 2 + fw / 2), WALL_H / 2, Z_FAR, 0, 0);
+      plane(GAP_W, WALL_H - GAP_H, mWall, 0, GAP_H + (WALL_H - GAP_H) / 2, Z_FAR, 0, 0);
+    } else {
+      plane(HALL_W, WALL_H, mWall, 0, WALL_H / 2, Z_FAR, 0, 0);
+    }
   }
 
   // ==========================================
@@ -394,6 +406,15 @@ export function buildCorridor(parent, opts) {
     }
     collSide(-HALL_W / 2 - 0.6, -HALL_W / 2, gapsLeft);
     collSide(HALL_W / 2, HALL_W / 2 + 0.6, gapsRight);
+    // Mur du fond (plein) : on ne le traverse pas
+    if (opts.farWall !== false) {
+      if (opts.farGap) {
+        opts.physics.add({ x0: -HALL_W / 2 - 0.6, x1: -GAP_W / 2, z0: zF - 0.6, z1: zF, level: lvl });
+        opts.physics.add({ x0: GAP_W / 2, x1: HALL_W / 2 + 0.6, z0: zF - 0.6, z1: zF, level: lvl });
+      } else {
+        opts.physics.add({ x0: -HALL_W / 2 - 0.6, x1: HALL_W / 2 + 0.6, z0: zF - 0.6, z1: zF, level: lvl });
+      }
+    }
   }
 
   // ==========================================

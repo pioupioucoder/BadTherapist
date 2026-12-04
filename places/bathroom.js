@@ -126,8 +126,8 @@ export function buildBathroom(scene, o) {
   // TEXTURES
   // ==========================================
 
-  // Murs : carrelage 50s crème jaunie + soubassement vert d'eau fané, taches, moisissure, coulures
-  const wallCanvas = (function() {
+  // Murs : carrelage 50s crème jaunie + soubassement vert d'eau fané, taches, moisissure (AUCUN sang sur les murs)
+  function makeWallCanvas(withBlood) {
     const s = 1024, c = mkCanvas(s, s), g = c.getContext('2d'), r = rng(7);
     g.fillStyle = '#5f5c47'; g.fillRect(0, 0, s, s);
     const T = s / 12;
@@ -170,6 +170,7 @@ export function buildBathroom(scene, o) {
       for (let k = 0; k < 7; k++) { x += (r() - 0.5) * 40; y += r() * 36; g.lineTo(x, y); }
       g.stroke();
     }
+    if (withBlood) {
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
       g.strokeStyle = 'rgba(80,8,10,0.26)';
@@ -190,8 +191,10 @@ export function buildBathroom(scene, o) {
       g.fillStyle = 'rgba(60,4,8,0.92)';
       g.beginPath(); g.arc(xe, y0 + len, w * 1.3, 0, 6.283); g.fill();
     }
+    }
     return c;
-  })();
+  }
+  const wallCanvas = makeWallCanvas(false);   // AUCUN sang sur les murs (le sang reste sur le sol, la baignoire, le tuyau...)
 
   // Sol : damier noir / blanc cassé, sale
   const floorCanvas = (function() {
@@ -326,30 +329,11 @@ export function buildBathroom(scene, o) {
     return c;
   })();
 
-  // Longues coulures sur le mur, sous la douche
-  const wallStreakCanvas = (function() {
-    const c = mkCanvas(128, 512), g = c.getContext('2d'), r = rng(67);
-    g.lineCap = 'round';
-    const gr = g.createLinearGradient(0, 0, 0, 120);
-    gr.addColorStop(0, 'rgba(70,6,9,0.55)');
-    gr.addColorStop(1, 'rgba(70,6,9,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 120);
-    for (let i = 0; i < 16; i++) {
-      const x = 10 + r() * 108, len = 140 + r() * 360, w = 2 + r() * 4.5;
-      g.strokeStyle = 'rgba(' + Math.floor(55 + r() * 25) + ',5,8,0.88)';
-      g.lineWidth = w;
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (r() - 0.5) * 8, len); g.stroke();
-      g.fillStyle = 'rgba(60,4,8,0.95)';
-      g.beginPath(); g.arc(x, len, w * 1.25, 0, 6.283); g.fill();
-    }
-    return c;
-  })();
-
   // ==========================================
   // MATÉRIAUX
   // ==========================================
 
-  function wallMat(len, h, offU, offV) {
+  function wallMat(len, h, offU, offV, clean) {
     return new THREE.MeshLambertMaterial({
       map: tex(wallCanvas, len / 3.6, h / 3.6, offU || 0, offV || 0),
       color: 0xffffff
@@ -527,8 +511,7 @@ export function buildBathroom(scene, o) {
     tapPart(cyl(0.031, 0.031, b[1], 10, mBlood, showerX, b[0], Z0 + 0.07));
   });
   tapPart(box(0.12, 0.05, 0.11, mBlood, showerX + 0.03, 1.07, Z0 + 0.075));
-  // coulures sur le mur sous le tuyau
-  plane(0.55, 1.9, decalMat(new THREE.CanvasTexture(wallStreakCanvas)), showerX, 1.2, Z0 + 0.016, 0, 0);
+  // (pas de coulures de sang sur le mur de la douche)
 
   // jet d'eau rouge + goutte qui tombe de la pomme
   const streamMat = new THREE.MeshBasicMaterial({ color: 0x8a0f14, transparent: true, opacity: 0.85 });
@@ -550,13 +533,96 @@ export function buildBathroom(scene, o) {
   // ==========================================
 
   const toiletX = X0 + 3.0;
-  box(0.5, 0.5, 0.2, mPorc, toiletX, 0.78, Z1 - 0.12);
-  cyl(0.17, 0.2, 0.4, 14, mPorc, toiletX, 0.2, Z1 - 0.38);
-  sph(0.23, mPorc, toiletX, 0.43, Z1 - 0.5, root, 1, 0.55, 1.45);
-  box(0.4, 0.03, 0.5, new THREE.MeshLambertMaterial({ color: 0x3a3226 }), toiletX, 0.54, Z1 - 0.52);
-  box(0.06, 0.04, 0.04, mChrome, toiletX + 0.15, 1.04, Z1 - 0.12);
-  box(0.03, 0.34, 0.01, mBlood, toiletX - 0.08, 0.36, Z1 - 0.76);
-  box(0.02, 0.2, 0.01, mBlood, toiletX + 0.1, 0.42, Z1 - 0.73);
+
+  // boîte à coins arrondis (pas « carré ») : forme rr() extrudée avec petit biseau
+  function rrBox(w, h, d, r, mat) {
+    const bv = Math.min(0.02, r * 0.5, d * 0.3);
+    const g = new THREE.ExtrudeGeometry(rrShape(w - 2 * bv, h - 2 * bv, Math.max(r - bv, 0.004)), {
+      depth: d - 2 * bv, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 10
+    });
+    g.translate(0, 0, -(d - 2 * bv) / 2);
+    return new THREE.Mesh(g, mat);
+  }
+  function ellipseShape(rx, ry, hrx, hry) {
+    const sh = new THREE.Shape();
+    sh.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false, 0);
+    if (hrx) {
+      const hole = new THREE.Path();
+      hole.absellipse(0, 0, hrx, hry, 0, Math.PI * 2, true, 0);
+      sh.holes.push(hole);
+    }
+    return sh;
+  }
+
+  // repère local : le mur du fond est en z = 0, la cuvette avance vers -z (vers la pièce)
+  const toilet = new THREE.Group();
+  toilet.position.set(toiletX, 0, Z1);
+  toilet.scale.setScalar(1.12);           // un peu plus grand qu'avant
+  root.add(toilet);
+
+  const mSeat = new THREE.MeshLambertMaterial({ color: 0x4a3f2e });
+  const mBowl = new THREE.MeshStandardMaterial({ color: 0xcfc8ac, roughness: 0.38, metalness: 0.0, side: THREE.DoubleSide });
+  const BOWL_Z = -0.45;
+
+  // cuvette ovale (révolution aplatie en profondeur), intérieur creux
+  const bowlProfile = [
+    [0.001, 0.13], [0.10, 0.145], [0.15, 0.20], [0.185, 0.29], [0.202, 0.37], [0.208, 0.405],
+    [0.19, 0.418], [0.172, 0.405], [0.165, 0.37], [0.14, 0.29], [0.09, 0.22], [0.05, 0.18], [0.001, 0.17]
+  ].map(function(p) { return new THREE.Vector2(p[0], p[1]); });
+  const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlProfile, 30), mBowl);
+  bowl.scale.set(1, 1, 1.4);
+  bowl.position.set(0, 0, BOWL_Z);
+  toilet.add(bowl);
+
+  // pied de la cuvette (évasé, ovale) + embase
+  const foot = cyl(0.115, 0.15, 0.16, 20, mPorc, 0, 0.08, BOWL_Z + 0.04, toilet);
+  foot.scale.z = 1.25;
+  const flange = cyl(0.17, 0.18, 0.02, 20, mPorc, 0, 0.01, BOWL_Z + 0.06, toilet);
+  flange.scale.z = 1.3;
+
+  // eau trouble au fond de la cuvette
+  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(0.1, 18), new THREE.MeshLambertMaterial({ color: 0x2b1a14 }));
+  bowlWater.scale.set(1, 1.4, 1);
+  bowlWater.rotation.x = -Math.PI / 2;
+  bowlWater.position.set(0, 0.215, BOWL_Z);
+  toilet.add(bowlWater);
+
+  // lunette ovale
+  const seat = new THREE.Mesh(new THREE.ExtrudeGeometry(ellipseShape(0.215, 0.305, 0.14, 0.215), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 28 }), mSeat);
+  seat.rotation.x = -Math.PI / 2;
+  seat.position.set(0, 0.412, BOWL_Z - 0.01);
+  toilet.add(seat);
+
+  // abattant relevé, appuyé contre le réservoir
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.44, BOWL_Z + 0.295);
+  lidPivot.rotation.x = 1.5;
+  toilet.add(lidPivot);
+  const lid = new THREE.Mesh(new THREE.ExtrudeGeometry(ellipseShape(0.205, 0.295), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 2, curveSegments: 28 }), mSeat);
+  lid.rotation.x = -Math.PI / 2;
+  lid.position.set(0, 0, -0.295);
+  lidPivot.add(lid);
+
+  // réservoir à coins arrondis + couvercle + bouton + manette
+  const tank = rrBox(0.46, 0.44, 0.2, 0.06, mPorc);
+  tank.position.set(0, 0.62, -0.12);
+  toilet.add(tank);
+  const tankLid = rrBox(0.5, 0.24, 0.035, 0.05, mPorc);
+  tankLid.rotation.x = -Math.PI / 2;
+  tankLid.position.set(0, 0.855, -0.12);
+  toilet.add(tankLid);
+  cyl(0.024, 0.024, 0.022, 12, mChrome, 0, 0.88, -0.12, toilet);
+  const lever = cyl(0.011, 0.011, 0.07, 8, mChrome, -0.17, 0.77, -0.235, toilet);
+  lever.rotation.z = Math.PI / 2;
+  sph(0.018, mChrome, -0.2, 0.77, -0.235, toilet);
+
+  // arrivée d'eau + vanne d'arrêt sur le mur
+  cyl(0.011, 0.011, 0.34, 8, mChrome, -0.15, 0.2, -0.02, toilet);
+  cyl(0.018, 0.018, 0.05, 8, mChrome, -0.15, 0.37, -0.02, toilet);
+
+  // un peu de sang séché sur la face avant du réservoir
+  box(0.03, 0.22, 0.008, mBlood, -0.1, 0.62, -0.226, toilet);
+  box(0.018, 0.12, 0.008, mBlood, 0.08, 0.66, -0.226, toilet);
 
   // ==========================================
   // LAVABO + ROBINET (eau rouge) + MIROIR
@@ -565,10 +631,6 @@ export function buildBathroom(scene, o) {
   const sinkX = X1 - 0.34;
   cyl(0.08, 0.1, 0.8, 12, mPorc, sinkX, 0.4, DZ);
   cyl(0.38, 0.22, 0.16, 22, mPorc, sinkX, 0.88, DZ);
-  const basinBlood = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), new THREE.MeshLambertMaterial({ color: 0x2c0a0a }));
-  basinBlood.rotation.x = -Math.PI / 2;
-  basinBlood.position.set(sinkX, 0.962, DZ);
-  root.add(basinBlood);
   box(0.05, 0.2, 0.95, mPorc, X1 - 0.03, 1.08, DZ);
 
   // robinet : bec courbé + deux manettes (cliquables)
@@ -582,10 +644,6 @@ export function buildBathroom(scene, o) {
     const k = sinkPart(cyl(0.016, 0.016, 0.1, 8, mChrome, X1 - 0.09, 1.17, DZ + s * 0.2));
     k.rotation.x = Math.PI / 2;
   });
-  // sang séché autour du robinet et sur le bord
-  box(0.012, 0.18, 0.03, mBlood, X1 - 0.058, 1.0, DZ - 0.05);
-  box(0.012, 0.1, 0.03, mBlood, X1 - 0.058, 1.03, DZ + 0.12);
-
   // eau du lavabo
   const SINK_MIN = 0.905, SINK_MAX = 0.955;
   let sinkLevel = SINK_MIN, sinkFlow = false;
@@ -712,6 +770,20 @@ export function buildBathroom(scene, o) {
   root.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xd8d0b8, size: 0.035, transparent: true, opacity: 0.5, depthWrite: false })));
 
   // ==========================================
+  // CUTTERS MIGNONS : groupés au même endroit (vers X 11.22, Z -13.24), on clique dessus pour les prendre
+  // ==========================================
+  // L'objet « cutter » est défini dans engine/items.js (moteur commun de tous les objets).
+  // Posés UNE SEULE FOIS par le moteur : après, le jeu se souvient de là où chacun est (ramassé ou jeté).
+  // Pour les remettre : BadTherapist.store.set('placed:bathroom-cutters-v3', false) puis recharger.
+  const CX = X1 - 1.78, CZ = Z1 - 0.99;
+  const CUTTER_SPOTS = [[0, 0], [0.45, 0.15], [-0.4, 0.2], [0.12, -0.4], [-0.32, -0.33]].map(function(o) { return [CX + o[0], CZ + o[1]]; });
+  if (window.BadTherapist && window.BadTherapist.whenItems) {
+    window.BadTherapist.whenItems(function(items) {
+      items.placeOnce('bathroom-cutters-v3', 'cutter', CUTTER_SPOTS, { floorY: 0, clean: true });
+    });
+  }
+
+  // ==========================================
   // COLLISIONS
   // ==========================================
 
@@ -720,7 +792,7 @@ export function buildBathroom(scene, o) {
     physics.add({ x0: X0, x1: X1 + 0.6, z0: Z0 - 0.6, z1: Z0, level: level });
     physics.add({ x0: X0, x1: X1 + 0.6, z0: Z1, z1: Z1 + 0.6, level: level });
     physics.add({ x0: tubX - TL / 2, x1: tubX + TL / 2, z0: Z0, z1: tubZ + TW / 2 + 0.04, level: level });
-    physics.add({ x0: toiletX - 0.3, x1: toiletX + 0.3, z0: Z1 - 0.9, z1: Z1, level: level });
+    physics.add({ x0: toiletX - 0.3, x1: toiletX + 0.3, z0: Z1 - 0.9, z1: Z1, level: level });   // (toilettes : ~0.8 m de profondeur)
     physics.add({ x0: sinkX - 0.42, x1: X1, z0: DZ - 0.42, z1: DZ + 0.42, level: level });
     doorCollider = { x0: DX - 0.15, x1: DX + 0.15, z0: DZ - DOOR_W / 2, z1: DZ + DOOR_W / 2, level: level, active: function() { return !BT.bathDoorOpen; } };
     physics.add(doorCollider);

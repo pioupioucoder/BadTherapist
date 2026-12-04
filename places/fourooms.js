@@ -77,7 +77,9 @@ export function buildFourooms(scene, o) {
     const idx = o.doorIndex || 0;
     const D = FOUR_DOORS[idx] || FOUR_DOORS[0];
     const H = o.wallH || 3.2;
-    const rnd = makeRng(4242 + idx * 77);
+    // legacyIndex : garde l'ancien numéro pour la sauvegarde et l'aspect (taches...) quand la porte change d'emplacement
+    const keyIdx = (o.legacyIndex !== undefined) ? o.legacyIndex : idx;
+    const rnd = makeRng(4242 + keyIdx * 77);
 
     const rootPos = (o.corridor && o.corridor.root) ? o.corridor.root.position : new THREE.Vector3(0, 0, 0);
     const wallX = rootPos.x + (D.right ? HALL_W / 2 : -HALL_W / 2);
@@ -532,6 +534,40 @@ export function buildFourooms(scene, o) {
     box(BL, BH, BT, mCard, 0, BH / 2, BW / 2 - BT / 2, cardbox);
     box(BT, BH, BW - 2 * BT, mCard, -BL / 2 + BT / 2, BH / 2, 0, cardbox);
     box(BT, BH, BW - 2 * BT, mCard, BL / 2 - BT / 2, BH / 2, 0, cardbox);
+    // Texte discret sur le côté du carton : brun un peu plus foncé que le carton, presque invisible
+    const sideText = canvasTex(1024, 256, function(ctx, w, h) {
+        ctx.clearRect(0, 0, w, h);
+        const label = 'HAPPY BIRTHDAY';
+        let fs = 150, sp = 0, ws = [], tot = 0;
+        function measureLabel() {
+            ctx.font = 'bold ' + fs + 'px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif';
+            sp = fs * 0.1;
+            ws = label.split('').map(function(c) { return ctx.measureText(c).width + sp; });
+            tot = ws.reduce(function(a, b) { return a + b; }, 0) - sp;
+        }
+        measureLabel();
+        while (tot > w * 0.9 && fs > 40) { fs -= 4; measureLabel(); }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        let x = (w - tot) / 2;
+        ctx.fillStyle = 'rgba(92,64,34,0.42)';
+        for (let i = 0; i < label.length; i++) { ctx.fillText(label[i], x, h / 2); x += ws[i]; }
+        ctx.globalCompositeOperation = 'destination-out';          // encre usée, par endroits
+        for (let i = 0; i < 260; i++) {
+            ctx.fillStyle = 'rgba(0,0,0,' + (0.25 + rnd() * 0.5) + ')';
+            ctx.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9, 1 + rnd() * 3);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+    });
+    sideText.wrapS = sideText.wrapT = THREE.ClampToEdgeWrapping;
+    setSRGB(sideText);
+    const mSideText = new THREE.MeshLambertMaterial({ map: sideText, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    [1, -1].forEach(function(sgn) {                                  // sur les deux grands côtés
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.165), mSideText);
+        decal.position.set(0, 0.27, sgn * (BW / 2 + 0.002));
+        if (sgn < 0) decal.rotation.y = Math.PI;
+        decal.raycast = noop;
+        cardbox.add(decal);
+    });
     // Contenu du carton : 2 enveloppes (messages HTML) posées chacune sur une pile de papiers jaunis.
     // Enveloppe 1 sous le rabat A (côté porte), enveloppe 2 sous le rabat B.
     const SECRETS = {
@@ -539,8 +575,8 @@ export function buildFourooms(scene, o) {
             { w: 'a', t: "Sorry if I was a bit late for wishing you, you not angry?" },
             { w: 'b', t: "I don't really care." } ] },
         '0006': { pass: '170905september', hint: [
-            { w: 'b', t: "5 days\u2026 5 gifts!!! One right now and the others each day!!" },
-            { w: 'a', t: "I can't wait to know what did you reserve for me, I'll cherish themm always" } ] }
+            { w: 'b', t: "I'll always be waiting for you\u2026 With open arms." },
+            { w: 'a', t: "I don't want to lose you, (if only you knew)" } ] }
     };
     const MSGS = o.messages || [
         { id: '0001', title: 'Blue Butterfly', url: 'realitem/0001.html', seal: '#2f5fa8', stripe2: '#c9d9ee', ink: '#1d2f5a', stampBg: '#2f5fa8', motif: 'butterfly' },
@@ -704,7 +740,7 @@ export function buildFourooms(scene, o) {
     rect(4.95, 5.45, 0.25, 1.05);          // collision réduite : on peut s'approcher et se pencher au-dessus du carton
 
     // ─── ÉTAT (porte + 2 rabats), mémorisé ───────────────────────
-    const SAVE_KEY = 'bt_fourooms_' + idx;
+    const SAVE_KEY = 'bt_fourooms_' + keyIdx;
     const useLS = o.useLocalStorage !== false;
     const state = { door: 0, flapA: 0, flapB: 0, ward: 0 };
     let doorT = 0, fAT = 0, fBT = 0, wT = 0;
@@ -813,6 +849,7 @@ export function buildFourooms(scene, o) {
             gate.style.display = 'flex'; gate.style.opacity = '1';
             const inner = document.createElement('div');
             inner.style.cssText = 'display:flex;flex-direction:column;align-items:center;width:100%;transform-origin:center center;';
+            const narrow = window.innerWidth < 560;                    // téléphone : carte plus compacte
             const hintEl = document.createElement('div');
             hintEl.style.cssText = 'display:flex;flex-direction:column;gap:7px;width:min(520px,94%);margin-bottom:12px;';
             let wk = 0;
@@ -821,33 +858,34 @@ export function buildFourooms(scene, o) {
                 const bub = document.createElement('div');
                 bub.setAttribute('data-fade', '1');
                 bub.style.cssText = 'max-width:86%;padding:7px 13px;font:16px/1.35 Georgia,serif;color:#201b14;box-shadow:0 1px 3px rgba(40,25,5,.3);opacity:0;transform:translateY(7px);' +
-                    'transition:opacity .7s ease,transform .7s ease;transition-delay:' + (0.15 + wk * 0.14) + 's;' +
+                    'transition:opacity .7s ease,transform .7s ease;transition-delay:' + (0.15 + wk * 0.08) + 's;' +
                     (me ? 'align-self:flex-end;background:#dfe6f2;border-radius:14px 4px 14px 14px;' : 'align-self:flex-start;background:#fbf8ef;border-radius:4px 14px 14px 14px;');
                 ln.t.split(' ').forEach(function(wd) {
                     const sp = document.createElement('span');
                     sp.textContent = wd + '\u00a0';
                     sp.setAttribute('data-fade', '1');
-                    sp.style.cssText = 'display:inline-block;opacity:0;transition:opacity .9s ease;transition-delay:' + (0.3 + wk * 0.14) + 's;';
+                    sp.style.cssText = 'display:inline-block;opacity:0;transition:opacity .9s ease;transition-delay:' + (0.3 + wk * 0.08) + 's;';
                     bub.appendChild(sp); wk++;
                 });
                 wk += 5;
                 hintEl.appendChild(bub);
             });
             const card = document.createElement('div');
-            card.style.cssText = 'background:#f3efe4;border:1px solid #8a7a58;box-shadow:0 6px 18px rgba(40,25,5,.45);padding:12px 20px;width:min(480px,94%);box-sizing:border-box;display:flex;align-items:center;gap:18px;font-family:"Courier New",monospace;color:#1c1814;';
-            card.innerHTML = '<svg width="34" height="40" viewBox="0 0 38 44" style="flex:none"><path d="M9 20V13a10 10 0 0 1 20 0v7" fill="none" stroke="#1c1814" stroke-width="4"/><rect x="3" y="20" width="32" height="22" fill="#1c1814"/><circle cx="19" cy="29" r="3.2" fill="#f3efe4"/><rect x="17.5" y="29" width="3" height="8" fill="#f3efe4"/></svg>' +
+            card.style.cssText = 'background:#f3efe4;border:1px solid #8a7a58;box-shadow:0 6px 18px rgba(40,25,5,.45);padding:12px 16px;width:min(480px,94%);box-sizing:border-box;display:flex;align-items:center;gap:14px;font-family:"Courier New",monospace;color:#1c1814;';
+            card.innerHTML = '<svg width="' + (narrow ? 26 : 34) + '" height="' + (narrow ? 30 : 40) + '" viewBox="0 0 38 44" style="flex:none"><path d="M9 20V13a10 10 0 0 1 20 0v7" fill="none" stroke="#1c1814" stroke-width="4"/><rect x="3" y="20" width="32" height="22" fill="#1c1814"/><circle cx="19" cy="29" r="3.2" fill="#f3efe4"/><rect x="17.5" y="29" width="3" height="8" fill="#f3efe4"/></svg>' +
                 '<div style="flex:1;min-width:0"><div style="font-size:11px;opacity:.6">No. ' + d.id + '</div>' +
-                '<div style="font-weight:bold;font-size:20px;letter-spacing:2px;margin:1px 0 8px">' + d.title.toUpperCase() + '</div>' +
-                '<div class="btRow" style="display:flex;align-items:center;gap:14px"></div>' +
+                '<div style="font-weight:bold;font-size:' + (narrow ? 16 : 20) + 'px;letter-spacing:2px;margin:1px 0 8px">' + d.title.toUpperCase() + '</div>' +
+                '<div class="btRow" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>' +
                 '<div class="btMsg" style="font-size:12px;min-height:15px;margin-top:5px;opacity:.7"></div></div>';
             const input = document.createElement('input');
-            input.type = 'text'; input.maxLength = 24; input.placeholder = '\u2022\u2022\u2022\u2022\u2022\u2022';
+            input.type = 'text'; input.maxLength = 24; input.placeholder = new Array(pass.length + 1).join('\u2022');   // un point par caractère
+            input.enterKeyHint = 'go';
             input.autocomplete = 'off'; input.spellcheck = false;
             input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off');
-            input.style.cssText = 'width:220px;text-align:center;font:bold 20px "Courier New",monospace;letter-spacing:2px;padding:2px 0;border:0;border-bottom:2px solid #1c1814;background:transparent;color:#1c1814;outline:none;';
+            input.style.cssText = 'width:calc(' + pass.length + ' * (1ch + 2px) + 10px);min-width:80px;max-width:100%;box-sizing:border-box;text-align:center;font:bold ' + (narrow ? 16 : 20) + 'px "Courier New",monospace;letter-spacing:2px;padding:2px 0;border:0;border-bottom:2px solid #1c1814;background:transparent;color:#1c1814;outline:none;';
             const ok = document.createElement('button');
             ok.textContent = 'OPEN';
-            ok.style.cssText = 'background:#1c1814;color:#f3efe4;border:0;border-radius:3px;font:bold 13px "Courier New",monospace;letter-spacing:2px;padding:6px 16px;cursor:pointer;';
+            ok.style.cssText = 'flex:none;background:#1c1814;color:#f3efe4;border:0;border-radius:3px;font:bold 13px "Courier New",monospace;letter-spacing:2px;padding:8px 18px;cursor:pointer;';
             const msg = card.querySelector('.btMsg');
             card.querySelector('.btRow').appendChild(input); card.querySelector('.btRow').appendChild(ok);
             inner.appendChild(hintEl); inner.appendChild(card);
