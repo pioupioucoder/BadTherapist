@@ -6,7 +6,7 @@ import { buildGroundFloor } from './rdc.js';
 import { registerBuilding } from './building-feature.js';
 import { createWindowView } from './portail.js';
 import { buildBedroom, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './bedroom.js';
-import { buildBathroom } from './bathroom.js?v=3';      // ?v=3 : oblige le navigateur à recharger
+import { buildBathroom } from './bathroom.js?v=4';      // ?v=3 : oblige le navigateur à recharger
 import { buildFourooms } from './fourooms.js?v=3';
 import { buildLiftRoom } from './liftroom.js?v=3';
 import { createLiveWindows } from './livewindow.js?v=3';
@@ -89,12 +89,15 @@ export function buildWorld(scene, opts) {
     // Mur de l'ascenseur : seulement devant la gaine, les côtés mènent aux escaliers
     elevator.addLanding({ level: 6, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.wallMaterial });
 
-    // Salle de bain : porte de GAUCHE du couloir, face à la porte de la chambre dreamcore (z local 2.5)
-    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -13 + 2.5, level: 6, side: 'left' });
+    // POUR ÉCHANGER les deux portes : change seulement ce mot ('left' ou 'right', dos à la chambre).
+    // La chambre dreamcore prend automatiquement l'autre côté.
+    const BATH_SIDE = 'right';
+    // Salle de bain
+    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -13 + 2.5, level: 6, side: BATH_SIDE });
 
-    // Chambre dreamcore (fourooms.js) : porte de DROITE (doorIndex 2 = z local 2.5).
+    // Chambre dreamcore (fourooms.js) : en face de la salle de bain (z local 2.5).
     // legacyIndex 0 : garde la sauvegarde de l'ancienne porte.
-    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6, side: 'right' });
+    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6, side: BATH_SIDE === 'left' ? 'right' : 'left' });
 
     // ─── LA RUE (copie réelle de immeuble.js, placée à l'écart) ──────
     // L'entrée de l'immeuble est alignée sur la porte du hall : même z, décalage en x seulement.

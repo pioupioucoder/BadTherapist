@@ -38,7 +38,7 @@ export function buildBathroom(scene, o) {
   const LEFT = o.side === 'left';
   function flip(x, z) { return LEFT ? { x: -x, z: 2 * DZ - z } : { x: x, z: z }; }
 
-  console.log('[BT] salle de bain v3 : mur ' + (LEFT ? 'GAUCHE' : 'DROIT'));
+  console.log('[BT] salle de bain v4 : mur ' + (LEFT ? 'GAUCHE' : 'DROIT'));
   const root = new THREE.Group();
   if (LEFT) { root.rotation.y = Math.PI; root.position.z = 2 * DZ; }
   scene.add(root);
@@ -781,12 +781,19 @@ export function buildBathroom(scene, o) {
   // ==========================================
   // L'objet « cutter » est défini dans engine/items.js (moteur commun de tous les objets).
   // Posés UNE SEULE FOIS par le moteur : après, le jeu se souvient de là où chacun est (ramassé ou jeté).
-  // Pour les remettre : BadTherapist.store.set('placed:bathroom-cutters-v3', false) puis recharger.
+  // Pour les remettre : BadTherapist.store.set('placed:bathroom-cutters-v5', false) puis recharger.
   const CX = X1 - 1.78, CZ = Z1 - 0.99;
   const CUTTER_SPOTS = [[0, 0], [0.45, 0.15], [-0.4, 0.2], [0.12, -0.4], [-0.32, -0.33]].map(function(o) { return [CX + o[0], CZ + o[1]]; });
   if (window.BadTherapist && window.BadTherapist.whenItems) {
     window.BadTherapist.whenItems(function(items) {
-      items.placeOnce(LEFT ? 'bathroom-cutters-v4' : 'bathroom-cutters-v3', 'cutter',
+      // Si la salle de bain a changé de côté, on remet les cutters à leur place (sinon ils restent derrière un mur)
+      const KEY = 'bathroom-cutters-v5', side = LEFT ? 'left' : 'right';
+      const store = window.BadTherapist.store;
+      if (store && store.get('bathroom-cutters-side', null) !== side) {
+        store.set('placed:' + KEY, false);
+        store.set('bathroom-cutters-side', side);
+      }
+      items.placeOnce(KEY, 'cutter',
         CUTTER_SPOTS.map(function(s) { const p = flip(s[0], s[1]); return [p.x, p.z]; }), { floorY: 0, clean: true });
     });
   }
