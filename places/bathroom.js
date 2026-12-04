@@ -33,7 +33,14 @@ export function buildBathroom(scene, o) {
   const Z0 = DZ - D / 2, Z1 = DZ + D / 2;
   const DOOR_W = 1.25, DOOR_H = 2.35;
 
+  // o.side = 'left' : la pièce (construite vers +x) est tournée d'un demi-tour, porte sur le mur gauche.
+  // flip() convertit un point local <-> monde (la même formule dans les deux sens).
+  const LEFT = o.side === 'left';
+  function flip(x, z) { return LEFT ? { x: -x, z: 2 * DZ - z } : { x: x, z: z }; }
+
+  console.log('[BT] salle de bain v3 : mur ' + (LEFT ? 'GAUCHE' : 'DROIT'));
   const root = new THREE.Group();
+  if (LEFT) { root.rotation.y = Math.PI; root.position.z = 2 * DZ; }
   scene.add(root);
 
   // ─── état partagé (sauvegarde) ───────────────
@@ -779,7 +786,8 @@ export function buildBathroom(scene, o) {
   const CUTTER_SPOTS = [[0, 0], [0.45, 0.15], [-0.4, 0.2], [0.12, -0.4], [-0.32, -0.33]].map(function(o) { return [CX + o[0], CZ + o[1]]; });
   if (window.BadTherapist && window.BadTherapist.whenItems) {
     window.BadTherapist.whenItems(function(items) {
-      items.placeOnce('bathroom-cutters-v3', 'cutter', CUTTER_SPOTS, { floorY: 0, clean: true });
+      items.placeOnce(LEFT ? 'bathroom-cutters-v4' : 'bathroom-cutters-v3', 'cutter',
+        CUTTER_SPOTS.map(function(s) { const p = flip(s[0], s[1]); return [p.x, p.z]; }), { floorY: 0, clean: true });
     });
   }
 
@@ -788,14 +796,21 @@ export function buildBathroom(scene, o) {
   // ==========================================
 
   if (physics) {
-    physics.add({ x0: X1, x1: X1 + 0.6, z0: Z0 - 0.6, z1: Z1 + 0.6, level: level });
-    physics.add({ x0: X0, x1: X1 + 0.6, z0: Z0 - 0.6, z1: Z0, level: level });
-    physics.add({ x0: X0, x1: X1 + 0.6, z0: Z1, z1: Z1 + 0.6, level: level });
-    physics.add({ x0: tubX - TL / 2, x1: tubX + TL / 2, z0: Z0, z1: tubZ + TW / 2 + 0.04, level: level });
-    physics.add({ x0: toiletX - 0.3, x1: toiletX + 0.3, z0: Z1 - 0.9, z1: Z1, level: level });   // (toilettes : ~0.8 m de profondeur)
-    physics.add({ x0: sinkX - 0.42, x1: X1, z0: DZ - 0.42, z1: DZ + 0.42, level: level });
+    const addCollider = function(c) {
+      if (LEFT) {
+        const a = flip(c.x1, c.z1), b = flip(c.x0, c.z0);
+        c.x0 = a.x; c.z0 = a.z; c.x1 = b.x; c.z1 = b.z;
+      }
+      physics.add(c);
+    };
+    addCollider({ x0: X1, x1: X1 + 0.6, z0: Z0 - 0.6, z1: Z1 + 0.6, level: level });
+    addCollider({ x0: X0, x1: X1 + 0.6, z0: Z0 - 0.6, z1: Z0, level: level });
+    addCollider({ x0: X0, x1: X1 + 0.6, z0: Z1, z1: Z1 + 0.6, level: level });
+    addCollider({ x0: tubX - TL / 2, x1: tubX + TL / 2, z0: Z0, z1: tubZ + TW / 2 + 0.04, level: level });
+    addCollider({ x0: toiletX - 0.3, x1: toiletX + 0.3, z0: Z1 - 0.9, z1: Z1, level: level });   // (toilettes : ~0.8 m de profondeur)
+    addCollider({ x0: sinkX - 0.42, x1: X1, z0: DZ - 0.42, z1: DZ + 0.42, level: level });
     doorCollider = { x0: DX - 0.15, x1: DX + 0.15, z0: DZ - DOOR_W / 2, z1: DZ + DOOR_W / 2, level: level, active: function() { return !BT.bathDoorOpen; } };
-    physics.add(doorCollider);
+    addCollider(doorCollider);
   }
 
   // ==========================================
@@ -826,7 +841,8 @@ export function buildBathroom(scene, o) {
     if (!sitting) return;
     sitting = false;
     standBtn.style.display = 'none';
-    camera.position.set(tubX - 0.2, standY, tubZ + TW / 2 + 0.8);
+    const out = flip(tubX - 0.2, tubZ + TW / 2 + 0.8);
+    camera.position.set(out.x, standY, out.z);
   }
   standBtn.addEventListener('click', function(e) { e.stopPropagation(); standUp(); });
   standBtn.addEventListener('mousedown', function(e) { e.stopPropagation(); });
@@ -838,8 +854,9 @@ export function buildBathroom(scene, o) {
     if (!sitting || !camera) return;
     const e = seatT * seatT * (3 - 2 * seatT);
     const baseY = standY - 1.7;
-    camera.position.x = seatFrom.x + (SEAT.x - seatFrom.x) * e;
-    camera.position.z = seatFrom.z + (SEAT.z - seatFrom.z) * e;
+    const seat = flip(SEAT.x, SEAT.z);
+    camera.position.x = seatFrom.x + (seat.x - seatFrom.x) * e;
+    camera.position.z = seatFrom.z + (seat.z - seatFrom.z) * e;
     camera.position.y = seatFrom.y + ((baseY + SEAT_EYE) - seatFrom.y) * e;
   }
 
@@ -872,7 +889,8 @@ export function buildBathroom(scene, o) {
     // un clic sur la face INTÉRIEURE de la paroi compte comme « dans la baignoire »
     if (kind === 'tubwall' && hit.face) {
       nTmp.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
-      const toCx = (tubX) - hit.point.x, toCz = tubZ - hit.point.z;
+      const center = flip(tubX, tubZ);
+      const toCx = center.x - hit.point.x, toCz = center.z - hit.point.z;
       if (Math.abs(nTmp.y) < 0.9 && (nTmp.x * toCx + nTmp.z * toCz) > 0) kind = 'tubin';
     }
 
@@ -911,7 +929,8 @@ export function buildBathroom(scene, o) {
 
   function inside() {
     if (!camera) return false;
-    const p = camera.position;
+    const l = flip(camera.position.x, camera.position.z);
+    const p = { x: l.x, y: camera.position.y, z: l.z };
     return p.x > X0 + 0.2 && p.x < X1 && p.z > Z0 && p.z < Z1 && p.y < H + 1;
   }
 

@@ -6,9 +6,10 @@ import { buildGroundFloor } from './rdc.js';
 import { registerBuilding } from './building-feature.js';
 import { createWindowView } from './portail.js';
 import { buildBedroom, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './bedroom.js';
-import { buildBathroom } from './bathroom.js';
-import { buildFourooms } from './fourooms.js';
-import { buildLiftRoom } from './liftroom.js';
+import { buildBathroom } from './bathroom.js?v=3';      // ?v=3 : oblige le navigateur à recharger
+import { buildFourooms } from './fourooms.js?v=3';
+import { buildLiftRoom } from './liftroom.js?v=3';
+import { createLiveWindows } from './livewindow.js?v=3';
 import './dreambedroom.js';   // le rêve (window.BadTherapistDream), appelé quand le joueur s'endort
 
 // ==========================================
@@ -78,22 +79,22 @@ export function buildWorld(scene, opts) {
         startLevel: 6,
         enabledFloors: [0, 6]       // pour le moment : RDC et l'étage actuel
     });
-    elevator.addLanding({ level: 6, width: 6, wallH: WALL_H, wallMaterial: corridor.wallMaterial });
-
     const lift = buildLiftRoom(scene, {
         camera: camera, canvas: canvas, physics: physics, level: 6,
         wallH: WALL_H, wallMaterial: corridor.wallMaterial,
         x0: HALL_X - 3, x1: HALL_X + 3, z0: ELEV_Z, z1: CORR_END_Z,
-        doorX: HALL_X, stairDoorZ: ELEV_Z + 0.75,
+        doorX: HALL_X,
         floorH: FLOOR_H, baseFloor: FLOOR_NUMBER, bottomFloor: 0, topFloor: 8
     });
+    // Mur de l'ascenseur : seulement devant la gaine, les côtés mènent aux escaliers
+    elevator.addLanding({ level: 6, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.wallMaterial });
 
-    // Salle de bain : porte de droite du couloir, face à la porte de la chambre dreamcore (z local 2.5)
-    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -13 + 2.5, level: 6 });
+    // Salle de bain : porte de GAUCHE du couloir, face à la porte de la chambre dreamcore (z local 2.5)
+    const bath = buildBathroom(scene, { camera: camera, canvas: canvas, physics: physics, doorX: 2.5, doorZ: -13 + 2.5, level: 6, side: 'left' });
 
-    // Chambre dreamcore (fourooms.js) : porte de gauche (doorIndex 2 = z local 2.5).
+    // Chambre dreamcore (fourooms.js) : porte de DROITE (doorIndex 2 = z local 2.5).
     // legacyIndex 0 : garde la sauvegarde de l'ancienne porte.
-    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6 });
+    const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6, side: 'right' });
 
     // ─── LA RUE (copie réelle de immeuble.js, placée à l'écart) ──────
     // L'entrée de l'immeuble est alignée sur la porte du hall : même z, décalage en x seulement.
@@ -146,7 +147,6 @@ export function buildWorld(scene, opts) {
     const rdc = buildGroundFloor(scene, {
         isNear: nearEntrance,
         x: HALL_X, y: LEVEL_Y[0], z: ELEV_Z, physics: physics, level: 0,
-        sideDoor: { z: ELEV_Z + 0.75, w: 1.2, h: 2.3 },      // passage vers l'escalier (mur droit)
         scene: scene, renderer: renderer, camera: camera, canvas: canvas,
         streetOffsetX: STREET_DX - HALL_X,                  // hall -> rue : décalage x
         streetOffsetZ: STREET_DOOR_Z - (ELEV_Z + 11),       // hall -> rue : décalage z
@@ -155,7 +155,7 @@ export function buildWorld(scene, opts) {
         portalHide: [street.main],
         snow: snow, snowBaseY: LEVEL_Y[0]
     });
-    elevator.addLanding({ level: 0, width: rdc.width, wallH: rdc.wallH, wallMaterial: rdc.wallMaterial });
+    elevator.addLanding({ level: 0, width: lift.landingWidth, wallH: rdc.wallH, wallMaterial: rdc.wallMaterial });
     // Lieux, objets et points de passage de l'immeuble pour les PNJ (porte, ascenseur) : tout se déclare dans building-feature.js
     interior = registerBuilding({ rdc: rdc, elevator: elevator, ELEV_Z: ELEV_Z, LEVEL_Y: LEVEL_Y, scene: scene, STREET_DX: STREET_DX, STREET_Z: STREET_Z,
         ELEV_X: HALL_X, HALL_TO_STREET_DX: STREET_DX - HALL_X, HALL_TO_STREET_DZ: STREET_DOOR_Z - (ELEV_Z + 11) });
@@ -169,10 +169,19 @@ export function buildWorld(scene, opts) {
         snow.excludeBox(-8.6, -0.6, -0.4, 8.6, WALL_H + 0.3, HALF_D + 0.04);                 // chambre
         snow.excludeBox(-2.8, -0.6, CORR_END_Z - 0.1, 2.8, WALL_H + 0.3, 0.4);                // couloir
         snow.excludeBox(HALL_X - 3.1, -0.6, ELEV_Z - 0.1, HALL_X + 3.1, WALL_H + 0.3, CORR_END_Z + 0.1);   // salle ascenseur
-        snow.excludeBox(HALL_X + 2.9, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, HALL_X + 6.4, lift.bounds.yTop + 0.3, lift.bounds.zs + 0.2);   // cage d'escalier
+        snow.excludeBox(HALL_X - 3.2, LEVEL_Y[0] - 0.3, lift.bounds.zBack - 0.2, HALL_X + 3.2, lift.bounds.yTop + 0.3, lift.bounds.landingZ + 0.1);   // cage d'escalier
         snow.excludeBox(HALL_X - 1.7, LEVEL_Y[0] - 0.3, ELEV_Z - 3.2, HALL_X + 1.7, 4.4, ELEV_Z + 0.2);   // gaine + cabine
         snow.excludeBox(HALL_X - 3.2, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, HALL_X + 3.2, LEVEL_Y[0] + 3.6, rdc.doorZ - 0.05);   // hall
     }
+
+    // Fenêtres du hall d'ascenseur et de l'escalier : le vrai dehors (rue), vu depuis l'immeuble
+    const liveWindows = createLiveWindows({
+        scene: scene, renderer: renderer, camera: camera, windows: lift.windows, centerX: HALL_X,
+        halfWidth: 3, facadeHalf: 11.6,       // vitres à 3 m du centre, façades de l'immeuble à 11,5 m (immeuble.js)
+        snow: snow, snowBaseY: LEVEL_Y[0],
+        offset: { x: STREET_DX - HALL_X, y: 0, z: STREET_DOOR_Z - (ELEV_Z + 11) },
+        hide: [street.main]          // on est "dans" l'immeuble : sa carcasse boucherait la vue
+    });
 
     let playerLevel = FLOOR_NUMBER;
 
@@ -192,7 +201,7 @@ export function buildWorld(scene, opts) {
                     const d = Math.hypot(px - tv.x, pz - tv.z);
                     return { gain: 1 - 0.3 * Math.min(1, d / 14), cut: 20000 };
                 }
-                if (px > HALL_X - 3.2 && px < HALL_X + 6.5 && pz < CORR_END_Z && pz > ELEV_Z - 0.2) {   // salle ascenseur / escalier (étouffé)
+                if (px > HALL_X - 3.2 && px < HALL_X + 3.2 && pz < CORR_END_Z && pz > lift.bounds.zBack) {   // salle ascenseur / escalier (étouffé)
                     return { gain: 0.15, cut: 900 };
                 }
                 if (pz > CORR_END_Z && Math.abs(px) < 3.2) {     // couloir
@@ -468,8 +477,13 @@ export function buildWorld(scene, opts) {
             fourooms.update(dt, time);
             rdc.update(dt, time, playerLevel === 0 && camera.position.x < 100);
             // La vue de la fenêtre n'est utile qu'à l'étage de la chambre
-            if (playerLevel === FLOOR_NUMBER && !(elevator.isInsideCab(camera.position.x, camera.position.z) && elevator.state.moving)) {
+            const px = camera.position.x, pz = camera.position.z;
+            const inLift = px < 100 && pz < CORR_END_Z;     // la fenêtre de la chambre n'est pas visible d'ici
+            if (playerLevel === FLOOR_NUMBER && !inLift && !(elevator.isInsideCab(camera.position.x, camera.position.z) && elevator.state.moving)) {
                 windowView.update(dt, time);
+            }
+            if (px < 100 && Math.abs(px - HALL_X) < 3.3 && pz < CORR_END_Z + (lift.door.isAjar() ? 12 : 0)) {
+                liveWindows.update(dt);
             }
         }
     };

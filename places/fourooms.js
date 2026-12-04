@@ -75,7 +75,10 @@ export function buildFourooms(scene, o) {
     const physics = o.physics;
     const level = (o.level === undefined) ? 6 : o.level;
     const idx = o.doorIndex || 0;
-    const D = FOUR_DOORS[idx] || FOUR_DOORS[0];
+    // o.side = 'left' | 'right' : permet de placer la pièce sur l'autre mur du couloir
+    const D = Object.assign({}, FOUR_DOORS[idx] || FOUR_DOORS[0]);
+    if (o.side) D.right = o.side === 'right';
+    console.log('[BT] fourooms v3 : mur ' + (D.right ? 'DROIT' : 'GAUCHE'));
     const H = o.wallH || 3.2;
     // legacyIndex : garde l'ancien numéro pour la sauvegarde et l'aspect (taches...) quand la porte change d'emplacement
     const keyIdx = (o.legacyIndex !== undefined) ? o.legacyIndex : idx;
