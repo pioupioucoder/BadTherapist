@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { buildWorld as buildOutside } from './dehors.js';
-import { buildCorridor, buildBedroom, buildBathroom, buildFourooms, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './floor6.js?v=1';   // étage 6 : couloir + chambre + salle de bain + fourooms fusionnés
+import { buildCorridor, buildBedroom, buildBathroom, buildFourooms, buildFloor6Shell, FLOOR6_HALF_W, FLOOR6_Z_FRONT, addBedroomColliders, WALL_H, HALF_D, BEDROOM_SPAWN } from './floor6.js?v=2';   // étage 6 : couloir + chambre + salle de bain + fourooms fusionnés
 import { buildElevator } from './elevator.js';
-import { buildGroundFloor } from './rdc.js';
+import { buildGroundFloor, buildGroundShell } from './rdc.js?v=2';
 import { registerBuilding } from './building-feature.js';
 import { createWindowView } from './portail.js';
-import { buildLiftRoom } from './liftroom.js?v=5';       // ?v=5 : liftroom.js a changé (étage 7 + numéros)
-import { buildFloor7 } from './floor7.js';
+import { buildLiftRoom } from './liftroom.js?v=9';       // ?v=9 : liftroom.js tout en dur, 9 sas (étages 1 à 5 = sas fantômes colorés)
+import { buildFloor7, buildFloor7Shell } from './floor7.js?v=2';
 import { buildRooftop } from './rooftop.js';
 import { createLiveWindows } from './livewindow.js?v=3';
 import './dreambedroom.js';   // le rêve (window.BadTherapistDream), appelé quand le joueur s'endort
@@ -43,7 +43,9 @@ export function buildWorld(scene, opts) {
     const FLOOR_NUMBER = 6;                       // numéro de l'étage de la chambre
     const ROOF_FLOOR = 8;                        // dernier étage = le toit avec grillage (rooftop.js)
     const DREAM_FLOOR = 7;                       // étage des trois chambres rêve (floor7.js)
-    const LEVEL_Y = { 6: 0, 0: -FLOOR_NUMBER * FLOOR_H, 7: (DREAM_FLOOR - FLOOR_NUMBER) * FLOOR_H, 8: (ROOF_FLOOR - FLOOR_NUMBER) * FLOOR_H };
+    // Hauteur de chaque étage (0 à 8). Les étages 1 à 5 n'existent pas encore : seuls leur sas (liftroom.js) et l'ascenseur y sont.
+    const LEVEL_Y = { 0: -FLOOR_NUMBER * FLOOR_H, 1: -5 * FLOOR_H, 2: -4 * FLOOR_H, 3: -3 * FLOOR_H, 4: -2 * FLOOR_H, 5: -1 * FLOOR_H,
+        6: 0, 7: (DREAM_FLOOR - FLOOR_NUMBER) * FLOOR_H, 8: (ROOF_FLOOR - FLOOR_NUMBER) * FLOOR_H };
     const physics = {
         colliders: [],
         level: FLOOR_NUMBER,
@@ -76,10 +78,13 @@ export function buildWorld(scene, opts) {
         physics: physics,
         floorH: FLOOR_H,
         baseFloor: FLOOR_NUMBER,
-        levels: { 6: { y: LEVEL_Y[6] }, 0: { y: LEVEL_Y[0] }, 7: { y: LEVEL_Y[7] }, 8: { y: LEVEL_Y[8] } },
+        levels: { 0: { y: LEVEL_Y[0] }, 1: { y: LEVEL_Y[1] }, 2: { y: LEVEL_Y[2] }, 3: { y: LEVEL_Y[3] }, 4: { y: LEVEL_Y[4] },
+                  5: { y: LEVEL_Y[5] }, 6: { y: LEVEL_Y[6] }, 7: { y: LEVEL_Y[7] }, 8: { y: LEVEL_Y[8] } },
         startLevel: 6,
-        enabledFloors: [0, 6, 7, 8]    // RDC, étage de la chambre, étage 7 (chambres rêve) et le toit
+        enabledFloors: [0, 1, 2, 3, 4, 5, 6, 7, 8]    // l'ascenseur s'arrête à tous les étages (1 à 5 : sas fantômes, la sortie reste fermée)
     });
+    // L'étage 7 garde ses chambres de 9 m de profondeur ; il commence maintenant à la porte du sas (z = -26), comme le hall de l'étage 6.
+    const FLOOR7_DEPTH = 9;
     const lift = buildLiftRoom(scene, {
         camera: camera, canvas: canvas, physics: physics, level: 6,
         wallH: WALL_H, wallMaterial: corridor.wallMaterial,
@@ -93,14 +98,20 @@ export function buildWorld(scene, opts) {
     elevator.addLanding({ level: 6, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.wallMaterial });
     elevator.addLanding({ level: 7, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.wallMaterial });
     elevator.addLanding({ level: 8, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.wallMaterial });
+    // Étages 1 à 5 (sas fantômes) : mur de l'ascenseur de la couleur de l'étage
+    elevator.addLanding({ level: 1, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.floorWall(1) });
+    elevator.addLanding({ level: 2, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.floorWall(2) });
+    elevator.addLanding({ level: 3, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.floorWall(3) });
+    elevator.addLanding({ level: 4, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.floorWall(4) });
+    elevator.addLanding({ level: 5, width: lift.landingWidth, wallH: lift.wallH, wallMaterial: lift.floorWall(5) });
 
     // Le toit (étage 8) : muret + grillage, casquette d'escalier, porte coupe-feu. Pour changer sa taille : x0 / x1 / zBack / zFront.
-    // Mêmes dimensions que le toit vu de la rue (immeuble.js) : 23 m de large, 9 m de profondeur (de la porte de la casquette jusqu'à la façade).
+    // Le toit couvre maintenant tout le rectangle (26 m de large, de la porte de la casquette jusqu'à z = 8). Le toit vu de la rue (immeuble.js) fait encore 23 m x 9 m : à refaire avec l'extérieur.
     const roof = buildRooftop(scene, {
         camera: camera, canvas: canvas, physics: physics, level: ROOF_FLOOR, y: LEVEL_Y[8],
-        x0: HALL_X - 11.5, x1: HALL_X + 11.5,
+        x0: HALL_X - FLOOR6_HALF_W, x1: HALL_X + FLOOR6_HALF_W,      // même rectangle que les étages 6, 7 et le RDC (26 m de large)
         zBack: lift.bounds.landingZ,             // le toit commence à la face avant de la casquette (porte) : 9 m de profondeur jusqu'à zFront, comme immeuble.js
-        zFront: ELEV_Z + 11,                     // même z que la porte du hall (rdc.doorZ)
+        zFront: FLOOR6_Z_FRONT,                  // bord du rectangle (z = 8), comme l'étage 6 : le toit couvre tout le rectangle
         house: { x0: lift.bounds.x0, x1: lift.bounds.x1, zBack: lift.bounds.zBack, zFront: lift.bounds.landingZ, top: lift.bounds.yTop }
     });
 
@@ -109,9 +120,13 @@ export function buildWorld(scene, opts) {
     const floor7 = buildFloor7(scene, {
         camera: camera, canvas: canvas, physics: physics, level: DREAM_FLOOR, y: LEVEL_Y[7],
         cx: HALL_X, halfWidth: 11.5, hallHalf: 3,
-        zBack: lift.bounds.landingZ, zFront: ELEV_Z + 11, wallH: lift.wallH,
+        zBack: lift.bounds.landingZ, zFront: lift.bounds.landingZ + FLOOR7_DEPTH, wallH: lift.wallH,
         entry: lift.entry
     });
+
+    // Enveloppe de l'étage 7 : même rectangle que l'étage 6 et le RDC (26 m x 47 m). Les chambres ne changent pas.
+    buildFloor7Shell(scene, { y: LEVEL_Y[7], wallH: lift.wallH, cx: HALL_X, halfW: FLOOR6_HALF_W,
+        zBack: lift.bounds.zBack, zFront: FLOOR6_Z_FRONT, bounds: floor7.bounds });
 
     // POUR ÉCHANGER les deux portes : change seulement ce mot ('left' ou 'right', dos à la chambre).
     // La chambre dreamcore prend automatiquement l'autre côté.
@@ -122,6 +137,10 @@ export function buildWorld(scene, opts) {
     // Chambre dreamcore (fourooms.js) : en face de la salle de bain (z local 2.5).
     // legacyIndex 0 : garde la sauvegarde de l'ancienne porte.
     const fourooms = buildFourooms(scene, { camera: camera, canvas: canvas, physics: physics, corridor: corridor, doorIndex: 2, legacyIndex: 0, level: 6, side: BATH_SIDE === 'left' ? 'right' : 'left' });
+
+    // Enveloppe de l'étage 6 : comble les vides autour des pièces pour que l'étage soit UN SEUL rectangle (26 m de large).
+    buildFloor6Shell(scene, { wallH: WALL_H, floorH: FLOOR_H, zBack: lift.bounds.zBack, corridorEndZ: CORR_END_Z,
+        lowZ: lift.bounds.landingZ + FLOOR7_DEPTH, bathSide: BATH_SIDE, doorZ: -13 + 2.5 });
 
     // ─── LA RUE (copie réelle de immeuble.js, placée à l'écart) ──────
     // L'entrée de l'immeuble est alignée sur la porte du hall : même z, décalage en x seulement.
@@ -183,6 +202,10 @@ export function buildWorld(scene, opts) {
         snow: snow, snowBaseY: LEVEL_Y[0]
     });
     elevator.addLanding({ level: 0, width: lift.landingWidth, wallH: rdc.wallH, wallMaterial: rdc.wallMaterial });
+    // Enveloppe du RDC : même rectangle que l'étage 6 (26 m x 47 m). Le hall et la porte ne changent pas.
+    buildGroundShell(scene, { y: LEVEL_Y[0], wallH: rdc.wallH, halfW: FLOOR6_HALF_W, zBack: lift.bounds.zBack,
+        zFront: FLOOR6_Z_FRONT, hallFrontZ: rdc.doorZ });
+
     // Lieux, objets et points de passage de l'immeuble pour les PNJ (porte, ascenseur) : tout se déclare dans building-feature.js
     interior = registerBuilding({ rdc: rdc, elevator: elevator, ELEV_Z: ELEV_Z, LEVEL_Y: { 6: LEVEL_Y[6], 0: LEVEL_Y[0], 8: LEVEL_Y[8] }, scene: scene, STREET_DX: STREET_DX, STREET_Z: STREET_Z,
         ELEV_X: HALL_X, HALL_TO_STREET_DX: STREET_DX - HALL_X, HALL_TO_STREET_DZ: STREET_DOOR_Z - (ELEV_Z + 11) });
@@ -198,7 +221,7 @@ export function buildWorld(scene, opts) {
         snow.excludeBox(-2.8, -0.6, CORR_END_Z - 0.1, 2.8, WALL_H + 0.3, 0.4);                // couloir
         snow.excludeBox(HALL_X - 3.1, -0.6, ELEV_Z - 0.1, HALL_X + 3.1, WALL_H + 0.3, CORR_END_Z + 0.1);   // salle ascenseur
         snow.excludeBox(HALL_X - 3.2, LEVEL_Y[0] - 0.3, lift.bounds.zBack - 0.2, HALL_X + 3.2, lift.bounds.yTop + 0.3, lift.bounds.landingZ + 0.1);   // cage d'escalier
-        snow.excludeBox(HALL_X - 11.7, LEVEL_Y[7] - 0.3, lift.bounds.landingZ - 0.1, HALL_X + 11.7, LEVEL_Y[7] + lift.wallH + 0.1, ELEV_Z + 11.2);   // étage 7
+        snow.excludeBox(HALL_X - 11.7, LEVEL_Y[7] - 0.3, lift.bounds.landingZ - 0.1, HALL_X + 11.7, LEVEL_Y[7] + lift.wallH + 0.1, lift.bounds.landingZ + FLOOR7_DEPTH + 0.2);   // étage 7
         snow.excludeBox(HALL_X - 1.7, LEVEL_Y[0] - 0.3, ELEV_Z - 3.2, HALL_X + 1.7, 4.4, ELEV_Z + 0.2);   // gaine + cabine
         snow.excludeBox(HALL_X - 3.2, LEVEL_Y[0] - 0.3, ELEV_Z - 0.2, HALL_X + 3.2, LEVEL_Y[0] + 3.6, rdc.doorZ - 0.05);   // hall
     }
@@ -217,7 +240,7 @@ export function buildWorld(scene, opts) {
         scene: scene, renderer: renderer, camera: camera, windows: floor7.windows, centerX: HALL_X,
         halfWidth: 11.5, facadeHalf: 11.6,
         snow: snow, snowBaseY: LEVEL_Y[0],
-        offset: { x: STREET_DX - HALL_X, y: 0, z: STREET_DOOR_Z - (ELEV_Z + 11) },
+        offset: { x: STREET_DX - HALL_X, y: 0, z: STREET_DOOR_Z - (lift.bounds.landingZ + FLOOR7_DEPTH) },   // façade de l'étage 7 (z = -17) <-> façade de l'immeuble dans la rue
         hide: [street.main]
     });
 
@@ -363,15 +386,23 @@ export function buildWorld(scene, opts) {
         } else {
             baseY = LEVEL_Y[playerLevel];
             // Cage d'escalier (du RDC à l'étage 8) : la hauteur suit les marches
-            const sy = (px < 100) ? lift.stairSurface(px, pz, curBaseY) : null;
+            let sy = (px < 100) ? lift.stairSurface(px, pz, curBaseY) : null;
+            // Dans la cage d'escalier, si aucune marche n'est trouvée on garde la hauteur précédente (jamais de saut vers un autre étage)
+            if (sy === null && px < 100 && px > lift.bounds.x0 - 0.05 && px < lift.bounds.x1 + 0.05 && pz > lift.bounds.zBack && pz < lift.bounds.z0 && !(Math.abs(px - HALL_X) < 1.7 && pz > ELEV_Z - 3.25)) sy = curBaseY;
             if (sy !== null) {
                 baseY = sy;
                 onStairs = true;
                 // le niveau de collision bascule en bas / en haut de l'escalier
-                if (sy < LEVEL_Y[0] + 0.2) playerLevel = 0;
-                else if (sy > LEVEL_Y[ROOF_FLOOR] - 0.2) playerLevel = ROOF_FLOOR;     // palier du toit
-                else if (sy > LEVEL_Y[DREAM_FLOOR] - 0.2) playerLevel = DREAM_FLOOR;  // palier de l'étage 7
-                else if (sy > LEVEL_Y[FLOOR_NUMBER] - 0.2) playerLevel = FLOOR_NUMBER;
+                // (étage 8 = toit, 7 = chambres rêve, 6 = chambre, 1 à 5 = sas fantômes, 0 = rez-de-chaussée)
+                if (sy > LEVEL_Y[8] - 0.2) playerLevel = 8;
+                else if (sy > LEVEL_Y[7] - 0.2) playerLevel = 7;
+                else if (sy > LEVEL_Y[6] - 0.2) playerLevel = 6;
+                else if (sy > LEVEL_Y[5] - 0.2) playerLevel = 5;
+                else if (sy > LEVEL_Y[4] - 0.2) playerLevel = 4;
+                else if (sy > LEVEL_Y[3] - 0.2) playerLevel = 3;
+                else if (sy > LEVEL_Y[2] - 0.2) playerLevel = 2;
+                else if (sy > LEVEL_Y[1] - 0.2) playerLevel = 1;
+                else playerLevel = 0;
             }
         }
         curBaseY = baseY;

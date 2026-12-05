@@ -4623,6 +4623,76 @@ export function buildFourooms(scene, o) {
 }
 
 
+
+// ##########################################################################
+// ENVELOPPE DE L'ÉTAGE 6 : UN SEUL RECTANGLE
+// ##########################################################################
+// Les pièces ne bougent pas et ne rétrécissent pas. On comble seulement les vides autour
+// (volumes fermés, jamais visités) pour que le contour extérieur soit un rectangle plein :
+//   x de -FLOOR6_HALF_W à +FLOOR6_HALF_W  (26 m : la salle de bain, la plus large, touche le bord)
+//   z de la tour d'escalier (zBack) jusqu'au mur de la fenêtre de la chambre (FLOOR6_Z_FRONT)
+// Plus tard : le RDC, l'étage 7, le toit et la façade de la rue devront reprendre ce même rectangle.
+// (Rien à voir avec les textes visibles en jeu : ici il n'y a aucun texte à l'écran.)
+
+export const FLOOR6_HALF_W = 13;     // demi-largeur du rectangle
+export const FLOOR6_Z_FRONT = 8;     // mur de la fenêtre de la chambre
+
+// o = { wallH, floorH, zBack (= lift.bounds.zBack), corridorEndZ (-26), lowZ (z de la façade de l'étage 7, ex. -23),
+//       bathSide ('right' | 'left'), doorZ (z monde de la porte salle de bain / dreamcore), color }
+export function buildFloor6Shell(scene, o) {
+    o = o || {};
+    const H = o.wallH || WALL_H;
+    const FH = o.floorH || 3.15;
+    const HW = FLOOR6_HALF_W;
+    const zFront = FLOOR6_Z_FRONT;
+    const zBack = o.zBack;
+    const zCorrEnd = (o.corridorEndZ === undefined) ? -26 : o.corridorEndZ;
+    const lowZ = o.lowZ;                      // en dessous (vers -z) l'étage 7 est au-dessus : on baisse les volumes
+    const doorZ = (o.doorZ === undefined) ? -10.5 : o.doorZ;
+    const bathS = (o.bathSide === 'left') ? -1 : 1;
+    const CORR_HALF = 2.5, LIFT_HALF = 3, BED_HALF = 8, GAP = 0.06;
+
+    const mat = new THREE.MeshLambertMaterial({ color: o.color || 0x4d3a33, emissive: 0x0c0907 });
+    const group = new THREE.Group();
+    group.name = 'floor6-shell';
+    scene.add(group);
+
+    function slab(x0, x1, z0, z1, y0, y1) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+        m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        m.raycast = function() {};            // jamais cliquable
+        group.add(m);
+    }
+    function fill(xa, xb, za, zb) {
+        const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
+        if (x1 - x0 < 0.1 || z1 - z0 < 0.1) return;
+        if (lowZ !== undefined && z0 < lowZ && z1 > lowZ) { fill(x0, x1, z0, lowZ); fill(x0, x1, lowZ, z1); return; }
+        const h = (lowZ !== undefined && z1 <= lowZ) ? FH - 0.15 : H;
+        slab(x0, x1, z0, z1, -0.3, h);
+    }
+
+    // un côté du couloir : s = +1 droite, -1 gauche ; room = { depth, z0, z1 } (z0 < z1)
+    function side(s, room) {
+        function f(a, b, za, zb) { if (s > 0) fill(a, b, za, zb); else fill(-b, -a, za, zb); }
+        const xi = CORR_HALF + GAP;
+        f(xi, HW, room.z1 + GAP, 0);                                          // entre la chambre et la pièce
+        f(CORR_HALF + room.depth + GAP, HW, room.z0 - 0.1, room.z1 + 0.1);    // à côté de la pièce (plus courte que le rectangle)
+        f(xi, HW, zCorrEnd, room.z0 - GAP);                                   // entre la pièce et la salle ascenseur
+        if (o.fillLiftSides !== false) f(LIFT_HALF + GAP, HW, zBack, zCorrEnd); // flancs de la salle ascenseur + escalier
+        f(BED_HALF + GAP, HW, -0.5, zFront);                                  // flanc de la chambre
+    }
+    const bathRoom = { depth: 10.5, z0: doorZ - 3.25, z1: doorZ + 3.25 };
+    const dreamRoom = { depth: FOUR_ROOM_D, z0: doorZ - FOUR_ROOM_W / 2, z1: doorZ + FOUR_ROOM_W / 2 };
+    side(bathS, bathRoom);
+    side(-bathS, dreamRoom);
+
+    // toit et plancher d'ensemble (sinon on voit l'intérieur des pièces d'en haut / d'en bas)
+    slab(-HW, HW, (lowZ !== undefined ? lowZ : zCorrEnd), zFront, H, H + 0.25);
+    slab(-HW, HW, zCorrEnd, zFront, -0.3, -0.03);
+
+    return { group: group, halfW: HW, zFront: zFront, zBack: zBack };
+}
+
 // ##########################################################################
 // ASSEMBLAGE DE L'ÉTAGE 6
 // ##########################################################################

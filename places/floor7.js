@@ -731,3 +731,41 @@ export function buildFloor7(scene, o) {
     isInside: function(x, z) { return x > XL && x < XR && z > ZBK && z < ZFR; }
   };
 }
+
+// ==========================================
+// ENVELOPPE DE L'ÉTAGE 7 : LE MÊME RECTANGLE QUE L'ÉTAGE 6 ET LE RDC
+// ==========================================
+// Le hall et les trois chambres ne bougent pas (23 m x 9 m, leurs fenêtres restent justes). On comble les vides
+// autour avec des volumes fermés (jamais visités) pour que l'étage 7 ait la même emprise :
+//   x de cx - halfW à cx + halfW, z de la cage d'escalier (zBack) jusqu'à la façade du rectangle (zFront).
+// o = { y, wallH, cx, halfW, zBack, zFront, bounds (= floor7.bounds), coreHalf, color }
+export function buildFloor7Shell(scene, o) {
+  const Y0 = o.y, H = o.wallH;
+  const CX = o.cx || 0, HWD = o.halfW;
+  const ZB = o.zBack, ZF = o.zFront;
+  const b = o.bounds;                       // façades (x0, x1), mur du fond (z0), façade côté rue (z1)
+  const T = 0.12;                           // épaisseur des murs de floor7.js
+  const CORE = o.coreHalf || 3.26;          // cage d'escalier (±3,2) + marge
+  const xl = b.x0 - T, xr = b.x1 + T, zBk = b.z0 - T, zFr = b.z1 + T;   // faces extérieures des murs
+  const mat = new THREE.MeshLambertMaterial({ color: o.color || 0x4d3a33, emissive: 0x0c0907 });
+  const g = new THREE.Group();
+  g.name = 'floor7-shell';
+  scene.add(g);
+
+  function slab(x0, x1, z0, z1) {
+    if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return;
+    const y0 = -0.21, y1 = H + 0.19;        // du dessous du plancher jusqu'à 2 cm sous le sol du toit (étage 8) : pas de fente
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, Y0 + (y0 + y1) / 2, (z0 + z1) / 2);
+    m.raycast = function() {};              // jamais cliquable
+    g.add(m);
+  }
+
+  slab(CX - HWD, xl, ZB, ZF);               // bande gauche (toute la profondeur)
+  slab(xr, CX + HWD, ZB, ZF);               // bande droite
+  slab(CX - HWD, CX - CORE, ZB, zBk);       // derrière la chambre rose, à gauche de la cage d'escalier
+  slab(CX + CORE, CX + HWD, ZB, zBk);       // derrière la chambre danseuse, à droite de la cage
+  slab(xl, xr, zFr, ZF);                    // devant la façade, jusqu'au bord du rectangle
+
+  return { group: g };
+}

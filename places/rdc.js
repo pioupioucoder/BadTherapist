@@ -396,3 +396,38 @@ export function buildGroundFloor(parent, opts) {
     }
   };
 }
+
+// ==========================================
+// ENVELOPPE DU REZ-DE-CHAUSSÉE : LE MÊME RECTANGLE QUE L'ÉTAGE 6
+// ==========================================
+// Le hall (6 x 11) et la cage d'escalier ne bougent pas. On comble les vides autour avec des volumes
+// fermés (jamais visités) pour que le rez-de-chaussée ait la même emprise que l'étage 6 :
+//   x de -halfW à +halfW, z de la cage d'escalier (zBack) jusqu'à la façade (zFront).
+// o = { y, wallH, halfW, zBack, zFront, hallFrontZ (= rdc.doorZ), coreHalf, color }
+export function buildGroundShell(parent, o) {
+  const Y = o.y;
+  const H = o.wallH || 3.2;
+  const HW = o.halfW;
+  const zB = o.zBack, zF = o.zFront;
+  const CORE = o.coreHalf || 3.26;        // hall (±3) + cage d'escalier (±3.2) + marge
+  const zHall = o.hallFrontZ;             // mur de l'entrée du hall
+  const mat = new THREE.MeshLambertMaterial({ color: o.color || 0x5a544d, emissive: 0x0b0a09 });
+  const g = new THREE.Group();
+  g.name = 'ground-shell';
+  parent.add(g);
+
+  function slab(x0, x1, z0, z1, y0, y1) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, Y + (y0 + y1) / 2, (z0 + z1) / 2);
+    m.raycast = function() {};            // jamais cliquable
+    g.add(m);
+  }
+
+  slab(CORE, HW, zB, zF, -0.3, H);                    // flanc droit : toute la profondeur
+  slab(-HW, -CORE, zB, zF, -0.3, H);                  // flanc gauche
+  slab(-CORE, CORE, zHall + 0.06, zF, -0.3, H);       // devant le hall, jusqu'à la façade
+  slab(-HW, HW, zHall, zF, H, H + 0.25);              // toit de la partie avant (la cage monte librement au-dessus du hall)
+  slab(-HW, HW, zB, zF, -0.3, -0.03);                 // plancher d'ensemble
+
+  return { group: g };
+}
