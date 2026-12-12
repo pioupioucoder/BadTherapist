@@ -1,0 +1,1899 @@
+﻿
+<!DOCTYPE html>
+<html lang="fr">
+<head><script src=hors-ligne.js></script>
+<meta charset="UTF-8">
+<script src="loader.js"></script>
+<script src="save-data.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" type="image/png" href="./images/logo.png">
+<title>Illusion</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #252829;
+  font-family: Arial, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#gc {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 70px);
+  touch-action: none;
+}
+
+/* HUD */
+
+#homeButton {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 30;
+}
+
+#topHud {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  z-index: 30;
+}
+
+.hud-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(23, 23, 32, 0.9);
+  border: 1px solid #625047;
+  border-radius: 10px;
+  color: #d9c5b5;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.hud-icon:hover,
+.hud-icon:active {
+  background: #39313b;
+  color: white;
+}
+
+.hud-icon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* VIE (le coeur) */
+
+#hurtFlash {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(120,0,0,0) 40%, rgba(150,0,0,0.75) 100%);
+  transition: opacity 0.6s ease-out;
+}
+
+/* PANELS */
+
+.hud-panel {
+  display: none;
+  position: fixed;
+  top: 68px;
+  right: 14px;
+  width: min(280px, calc(100vw - 28px));
+  padding: 16px;
+  background: rgba(23, 23, 32, 0.97);
+  border: 1px solid #625047;
+  border-radius: 10px;
+  color: #ddd0c3;
+  z-index: 40;
+  font: 12px/1.8 monospace;
+}
+
+.panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  color: #d9c5b5;
+  letter-spacing: 1px;
+}
+
+.panel-close {
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+#copyBtn,
+#resetPosBtn {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  margin-top: 7px;
+  background: #302733;
+  color: white;
+  border: 1px solid #625047;
+  border-radius: 4px;
+  cursor: pointer;
+  font: 10px monospace;
+}
+
+#inventoryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.inventory-slot {
+  aspect-ratio: 1;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid #51464b;
+  border-radius: 5px;
+}
+
+/* Bouton d'action (monter / descendre du camion) */
+#actionBtn {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 13px 30px;
+  background: rgba(23, 23, 32, 0.93);
+  border: 1px solid #c9a46a;
+  border-radius: 12px;
+  color: #f0e0c8;
+  font: bold 14px monospace;
+  letter-spacing: 3px;
+  cursor: pointer;
+}
+
+#actionBtn:active {
+  background: #4a3d33;
+}
+
+/* JOYSTICKS */
+
+#hud {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 70px;
+  background: rgba(23, 23, 32, 0.96);
+  border-top: 1px solid #393541;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 20;
+}
+
+#jL, #jR {
+  width: 120px;
+  height: 60px;
+  touch-action: none;
+}
+
+/* ERROR */
+
+#errorPanel {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #111722;
+  color: #eee;
+  padding: 25px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 14px/1.7 monospace;
+  white-space: pre-wrap;
+}
+
+/* MOBILE */
+
+@media (max-width: 480px) {
+  #homeButton {
+    top: 10px;
+    left: 8px;
+  }
+
+  #topHud {
+    top: 10px;
+    right: 8px;
+    gap: 5px;
+  }
+
+  .hud-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hud-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hud-panel {
+    top: 58px;
+    right: 8px;
+  }
+}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/"
+  }
+}
+</script>
+
+</head>
+
+<body>
+
+<canvas id="gc"></canvas>
+
+<button class="hud-icon" id="homeButton" aria-label="Home" title="Home">
+  <svg viewBox="0 0 24 24">
+    <path d="m3 10 9-7 9 7"/>
+    <path d="M5 9v12h14V9"/>
+    <path d="M9 21v-7h6v7"/>
+  </svg>
+</button>
+
+<div id="topHud">
+
+  <button class="hud-icon" id="positionButton" aria-label="Position" title="Position">
+    <svg viewBox="0 0 24 24">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+      <circle cx="12" cy="10" r="2.5"/>
+    </svg>
+  </button>
+
+  <button class="hud-icon" id="itemButton" aria-label="Items" title="Items">
+    <svg viewBox="0 0 24 24">
+      <path d="M4 7h16v14H4z"/>
+      <path d="M8 7V4h8v3"/>
+      <path d="M4 12h16"/>
+    </svg>
+  </button>
+
+</div>
+
+
+<div id="hurtFlash"></div>
+
+<div class="hud-panel" id="coordPanel">
+  <div class="panel-title">
+    <span>POSITION</span>
+    <button class="panel-close" data-close="coordPanel">×</button>
+  </div>
+
+  X: <span id="cx">0</span><br>
+  Y: <span id="cy">1.7</span><br>
+  Z: <span id="cz">0</span>
+
+  <button id="copyBtn">COPY</button>
+  <button id="resetPosBtn">RESET POSITION</button>
+</div>
+
+<div class="hud-panel" id="itemPanel">
+  <div class="panel-title">
+    <span>INVENTORY</span>
+    <button class="panel-close" data-close="itemPanel">×</button>
+  </div>
+
+  <div id="inventoryGrid">
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+    <div class="inventory-slot"></div>
+  </div>
+</div>
+
+<button id="actionBtn" type="button"></button>
+
+<div id="hud">
+  <canvas id="jL" width="120" height="60"></canvas>
+  <canvas id="jR" width="120" height="60"></canvas>
+</div>
+
+<div id="errorPanel"></div>
+
+<script type="module">
+
+import * as THREE from 'three';
+
+// ==========================================
+// 1. SCENE
+// ==========================================
+
+const canvas = document.getElementById('gc');
+
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !IS_MOBILE,                    // le MSAA coûte cher sur téléphone
+  powerPreference: 'high-performance'       // ('low-power' forçait la puce graphique intégrée sur les PC portables)
+});
+
+// Résolution : plafonnée, et abaissée automatiquement si le jeu ramollit (voir animate)
+const PR_MAX = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 1.5);
+renderer.setPixelRatio(PR_MAX);
+
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+
+// NUIT RÉELLE : le ciel, le brouillard et la lumière ambiante sont presque noirs. Seules les vraies sources de
+// lumière (lampadaires, fenêtres, phares) éclairent. Réglages :
+const NIGHT_DIM = 0.0;      // luminosité du ciel / brouillard (1 = ancienne version claire)
+const NIGHT_LIGHT = 0.3;     // lumière ambiante globale (1 = ancienne version) : si la chambre devient trop sombre, monte cette valeur
+const FOG_DENSITY = 0.012;   // réglable : plus petit = on voit plus loin
+scene.fog = new THREE.FogExp2(0x000000, FOG_DENSITY);
+scene.fog.color.setRGB(0.145 * NIGHT_DIM, 0.157 * NIGHT_DIM, 0.160 * NIGHT_DIM); // = couleur de l'horizon du ciel
+renderer.setClearColor(scene.fog.color);
+
+const camera = new THREE.PerspectiveCamera(
+  65,
+  1,
+  0.15,
+  5000
+);
+
+camera.position.set(0, 1.7, 13);
+camera.rotation.order = 'YXZ';
+
+// ==========================================
+// 2. SHARED SKY - DARK SNOWY OVERCAST (FROZEN, NO DAY/NIGHT)
+// ==========================================
+
+const skyUniforms = {
+  uTime: { value: 0 },
+  uDim: { value: NIGHT_DIM }  // luminosité du ciel (même valeur que le brouillard)
+};
+
+const skyMaterial = new THREE.ShaderMaterial({
+
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+
+  vertexShader: `
+    varying vec3 vDirection;
+
+    void main() {
+      vDirection = position;
+
+      gl_Position = projectionMatrix *
+                    modelViewMatrix *
+                    vec4(position, 1.0);
+    }
+  `,
+
+  fragmentShader: `
+
+    varying vec3 vDirection;
+    uniform float uTime;
+    uniform float uDim;
+
+    float hash(vec3 p) {
+      p = fract(p * 0.3183099 + vec3(0.1));
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float noise(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = mix(hash(i), hash(i + vec3(1.0,0.0,0.0)), f.x);
+      float b = mix(hash(i + vec3(0.0,1.0,0.0)), hash(i + vec3(1.0,1.0,0.0)), f.x);
+      float c = mix(hash(i + vec3(0.0,0.0,1.0)), hash(i + vec3(1.0,0.0,1.0)), f.x);
+      float d = mix(hash(i + vec3(0.0,1.0,1.0)), hash(i + vec3(1.0,1.0,1.0)), f.x);
+      return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+    }
+
+    float fbm(vec3 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 5; i++) {
+        v += noise(p) * a;
+        p *= 2.03;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+
+      vec3 dir = normalize(vDirection);
+      float h = max(dir.y, 0.0);
+
+      // Doit rester identique a la couleur du brouillard (scene.fog.color)
+      vec3 horizon = vec3(0.145, 0.157, 0.160);
+      vec3 zenith  = vec3(0.030, 0.036, 0.042);
+
+      vec3 col = mix(horizon, zenith, pow(smoothstep(0.0, 0.85, h), 0.7));
+
+      // Nuages lourds qui derivent lentement. Pas de cycle jour/nuit.
+      vec3 q = vec3(dir.x, dir.y * 2.6, dir.z) * 2.2;
+      q.x += uTime * 0.045;
+      q.z += uTime * 0.018;
+
+      float big  = fbm(q);
+      float fine = fbm(dir * 7.5 + vec3(uTime * 0.09, 0.0, uTime * 0.035));
+      float c = big * 0.72 + fine * 0.28;
+
+      float density = smoothstep(0.28, 0.66, c);
+
+      vec3 under = vec3(0.040, 0.046, 0.052);
+      vec3 top   = vec3(0.235, 0.238, 0.236);
+      vec3 cloud = mix(under, top, smoothstep(0.30, 0.80, fine) * 0.9);
+
+      // Lueur de la ville reflechie par les nuages de neige
+      float glow = exp(-pow(h * 3.4, 2.0));
+      cloud += vec3(0.20, 0.12, 0.06) * glow * 0.35;
+
+      col = mix(col, cloud, density * 0.92);
+      col += vec3(0.050, 0.036, 0.022) * glow * 0.7;
+
+      // Raccord parfait avec le brouillard a l'horizon
+      col = mix(horizon, col, smoothstep(0.0, 0.12, h));
+
+      // Leger grain contre les bandes dans les degrades sombres
+      col += (hash(dir * 1000.0) - 0.5) * 0.012;
+
+      gl_FragColor = vec4(col * uDim, 1.0);
+    }
+  `
+});
+
+// ==========================================
+// SKY SPHERE
+// ==========================================
+
+const skySphere = new THREE.Mesh(
+  new THREE.SphereGeometry(1800, 64, 48),
+  skyMaterial
+);
+
+skySphere.frustumCulled = false;
+skySphere.renderOrder = -100;
+
+scene.add(skySphere);
+window.BT_NIGHT = { dim: NIGHT_DIM, light: NIGHT_LIGHT, fog: FOG_DENSITY };   // lu par bedroom.js (vue par la fenêtre)
+scene.userData.sky = skyUniforms;          // les mondes (immeuble.js) peuvent assombrir le ciel
+window.BTRenderer = renderer;              // pour le diagnostic de performance (?perf)
+window.BTScene = scene;
+// ==========================================
+// 3. GLOBAL LIGHTING
+// ==========================================
+
+// Soft late-afternoon daylight.
+
+scene.add(
+  new THREE.AmbientLight(
+    0x8d9aa6,
+    0.055 * NIGHT_LIGHT
+  )
+);
+
+// Sky light: cold and diffuse.
+
+const hemisphere = new THREE.HemisphereLight(
+  0x7f909d,
+  0x23201e,
+  0.085 * NIGHT_LIGHT
+);
+
+scene.add(hemisphere);
+
+// Weak sunlight filtered by thick clouds.
+
+const daylight = new THREE.DirectionalLight(
+  0x8fa0ad,
+  0.035 * NIGHT_LIGHT
+);
+
+daylight.position.set(
+  -80,
+  35,
+  -100
+);
+
+scene.add(daylight);
+
+// ==========================================
+// 3b. SHARED SNOW (same in every world, visible through windows)
+// ==========================================
+
+const snow = (() => {
+
+  const VERT = `
+    uniform float uTime, uSize, uScale, uFall, uMax, uFogD, uBaseY;
+    uniform vec3 uCam, uBox;
+    uniform vec2 uWind;
+    uniform vec3 uExMin[6];
+    uniform vec3 uExMax[6];
+    attribute vec4 aRand;
+    varying float vAlpha;
+
+    void main() {
+      vec3 p = position * uBox;
+
+      float fall = uFall * (0.75 + 0.5 * aRand.z);
+      p.y -= uTime * fall;
+
+      float amp = 0.3 + 0.8 * aRand.w;
+      float sw1 = sin(uTime * (0.8 + aRand.x) + aRand.y * 40.0);
+      float sw2 = cos(uTime * (0.7 + aRand.y) + aRand.x * 40.0);
+
+      p.x += uWind.x * (0.7 + 0.6 * aRand.y) + sw1 * amp;
+      p.z += uWind.y * (0.7 + 0.6 * aRand.x) + sw2 * amp;
+
+      vec3 rel = mod(p - vec3(uCam.x, 0.0, uCam.z), uBox);
+      vec3 world = vec3(uCam.x - uBox.x * 0.5 + rel.x, uBaseY + rel.y, uCam.z - uBox.z * 0.5 + rel.z);
+
+      vec4 mv = modelViewMatrix * vec4(world, 1.0);
+      gl_Position = projectionMatrix * mv;
+
+      float dist = max(-mv.z, 0.01);
+      float raw = uSize * (0.55 + 0.9 * aRand.w) * uScale / dist;
+      gl_PointSize = clamp(raw, 1.6, uMax);
+
+      float edge = max(abs(world.x - uCam.x) / (uBox.x * 0.5), abs(world.z - uCam.z) / (uBox.z * 0.5));
+      float a = 1.0 - smoothstep(0.75, 1.0, edge);
+      a *= smoothstep(0.0, 0.5, rel.y);
+      a *= 1.0 - smoothstep(uBox.y - 4.0, uBox.y, rel.y);
+      a *= smoothstep(0.25, 1.2, dist);
+      a *= exp(-pow(uFogD * dist, 2.0));
+      a *= min(1.0, raw / 1.6 + 0.2);
+
+      // Zones sans neige (interieur d'une piece)
+      for (int i = 0; i < 6; i++) {
+        if (world.x > uExMin[i].x && world.x < uExMax[i].x &&
+            world.y > uExMin[i].y && world.y < uExMax[i].y &&
+            world.z > uExMin[i].z && world.z < uExMax[i].z) {
+          a = 0.0;
+        }
+      }
+
+      vAlpha = a;
+    }
+  `;
+
+  const FRAG = `
+    uniform vec3 uColor;
+    uniform float uSoft, uOpacity;
+    varying float vAlpha;
+
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      float a = (1.0 - smoothstep(uSoft, 1.0, d)) * vAlpha * uOpacity;
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(uColor, a);
+    }
+  `;
+
+  const group = new THREE.Group();
+  group.visible = false; // OFF par defaut : chaque lieu exterieur l'active
+  scene.add(group);
+
+  const exMin = [];
+  const exMax = [];
+  for (let i = 0; i < 6; i++) {
+    exMin.push(new THREE.Vector3(1e5, 1e5, 1e5));
+    exMax.push(new THREE.Vector3(-1e5, -1e5, -1e5));
+  }
+
+  const fogD = scene.fog ? scene.fog.density : 0.011;
+  const mats = [];
+
+  function layer(count, size, fall, box, soft, opacity, maxSize) {
+
+    const pos = new Float32Array(count * 3);
+    const rr = new Float32Array(count * 4);
+
+    for (let i = 0; i < pos.length; i++) pos[i] = Math.random();
+    for (let i = 0; i < rr.length; i++) rr[i] = Math.random();
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aRand', new THREE.BufferAttribute(rr, 4));
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSize: { value: size },
+        uScale: { value: 600 },
+        uFall: { value: fall },
+        uMax: { value: maxSize },
+        uFogD: { value: fogD },
+        uBaseY: { value: 0 },
+        uCam: { value: new THREE.Vector3() },
+        uBox: { value: box },
+        uWind: { value: new THREE.Vector2() },
+        uExMin: { value: exMin },
+        uExMax: { value: exMax },
+        uColor: { value: new THREE.Vector3(0.80, 0.84, 0.88) },
+        uSoft: { value: soft },
+        uOpacity: { value: opacity }
+      },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: true,
+      depthWrite: false
+    });
+
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    group.add(pts);
+    mats.push(mat);
+  }
+
+  // fins, moyens, gros flous proches
+  layer(2400, 0.022, 1.6, new THREE.Vector3(70, 28, 70), 0.35, 0.85, 8);
+  layer(700,  0.055, 1.3, new THREE.Vector3(46, 26, 46), 0.25, 0.90, 16);
+  layer(110,  0.140, 1.0, new THREE.Vector3(24, 20, 24), 0.0,  0.55, 56);
+
+  let wx = 0;
+  let wz = 0;
+  let nEx = 0;
+  let baseY = 0;
+  const buf = new THREE.Vector2();
+
+  return {
+
+    // Pas de neige a l'interieur de cette boite (ex. une chambre)
+    excludeBox(minX, minY, minZ, maxX, maxY, maxZ) {
+      if (nEx >= 6) return;
+      exMin[nEx].set(minX, minY, minZ);
+      exMax[nEx].set(maxX, maxY, maxZ);
+      nEx++;
+    },
+
+    setEnabled(v) {
+      group.visible = !!v;
+    },
+
+    // Altitude du sol sous le joueur : la neige tombe toujours au-dessus du sol
+    // (rue au niveau -18.9, collines, montagnes...)
+    setBaseY(v) {
+      baseY = v;
+    },
+
+    // Dessine la neige autour d'une autre caméra (fenêtre, porte vitrée...).
+    // target = scène dans laquelle on la dessine (null = la scène principale).
+    withView(target, pos, base, fn) {
+
+      if (!group.visible) { fn(); return; }
+
+      const saved = mats.map(m => ({
+        cam: m.uniforms.uCam.value.clone(),
+        base: m.uniforms.uBaseY.value
+      }));
+      const savedMin = exMin.map(v => v.clone());
+      const savedMax = exMax.map(v => v.clone());
+
+      for (const m of mats) {
+        m.uniforms.uCam.value.copy(pos);
+        m.uniforms.uBaseY.value = base;
+      }
+      exMin.forEach(v => v.set(1e5, 1e5, 1e5));
+      exMax.forEach(v => v.set(-1e5, -1e5, -1e5));
+
+      if (target) target.add(group);
+
+      try {
+        fn();
+      } finally {
+        if (target) scene.add(group);
+        mats.forEach((m, i) => {
+          m.uniforms.uCam.value.copy(saved[i].cam);
+          m.uniforms.uBaseY.value = saved[i].base;
+        });
+        exMin.forEach((v, i) => v.copy(savedMin[i]));
+        exMax.forEach((v, i) => v.copy(savedMax[i]));
+      }
+    },
+
+    update(dt, time) {
+
+      if (!group.visible) return;
+
+      wx += (1.1 + 0.6 * Math.sin(time * 0.13) + 0.3 * Math.sin(time * 0.41)) * dt;
+      wz += (0.2 + 0.15 * Math.sin(time * 0.09)) * dt;
+
+      renderer.getDrawingBufferSize(buf);
+      const scale = buf.y / (2 * Math.tan(camera.fov * Math.PI / 360));
+
+      for (const m of mats) {
+        const u = m.uniforms;
+        u.uTime.value = time;
+        u.uScale.value = scale;
+        u.uBaseY.value = baseY;
+        u.uFogD.value = scene.fog ? scene.fog.density : fogD;
+        u.uWind.value.set(wx, wz);
+        u.uCam.value.copy(camera.position);
+      }
+    }
+  };
+
+})();
+
+// ==========================================
+// 3c. ENTRÉES PARTAGÉES (joysticks + clavier) ET BOUTON D'ACTION
+// ==========================================
+
+const input = { lx: 0, ly: 0, brake: false };   // lx : droite +, ly : avant -
+const keys = { up: false, down: false, left: false, right: false };
+
+const actionBtn = document.getElementById('actionBtn');
+let actionHandler = null;
+
+const action = {
+  show(label, fn) {
+    actionBtn.textContent = label;
+    actionBtn.style.display = 'block';
+    actionHandler = fn;
+  },
+  hide() {
+    actionBtn.style.display = 'none';
+    actionHandler = null;
+  }
+};
+
+actionBtn.addEventListener('click', () => {
+  if (actionHandler) actionHandler();
+});
+
+console.log('[BT] world_base à jour : bouton d\'action + carte OK');
+
+const KEYMAP = {
+  KeyW: 'up', KeyZ: 'up', ArrowUp: 'up',
+  KeyS: 'down', ArrowDown: 'down',
+  KeyA: 'left', KeyQ: 'left', ArrowLeft: 'left',
+  KeyD: 'right', ArrowRight: 'right'
+};
+
+window.addEventListener('keydown', e => {
+  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+  else if (e.code === 'Space') { input.brake = true; e.preventDefault(); }
+  else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && actionHandler) actionHandler();
+});
+
+window.addEventListener('keyup', e => {
+  if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false;
+  else if (e.code === 'Space') input.brake = false;
+});
+
+window.addEventListener('blur', () => {
+  keys.up = keys.down = keys.left = keys.right = false;
+  input.brake = false;
+});
+
+// ==========================================
+// 4. WORLD LOADING
+// ==========================================
+
+const params = new URLSearchParams(
+  window.location.search
+);
+
+// Nom du monde = clé de sauvegarde (inchangé : les anciennes sauvegardes restent valides).
+const worldFile = params.get('world') || 'bedroom.js';
+
+// Les lieux sont maintenant dans le dossier places/. 'bedroom.js' (monde par défaut) = l'immeuble habité
+// (chambre + couloir + ascenseur + hall + rue) = places/immeuble/apartment.js. Les anciens liens ?world=xxx.js continuent de marcher.
+const WORLD_FILES = {
+  'home.js': 'places/home.js',
+  'bedroom.js':   'places/home.js',
+  'apartment.js': 'places/home.js',
+  'immeuble.js':  'places/immeuble/immeuble.js',
+  'outside.js':   'places/dehors.js',
+  'corridor.js':  'places/corridor.js',
+  'elevator.js':  'places/immeuble/elevator.js',
+  'rdc.js':       'places/immeuble/rdc.js',
+  'work.js':      'places/work.js',
+  'forest.js':    'places/forest.js'
+};
+const worldPath = WORLD_FILES[worldFile] || worldFile;
+
+let camYaw = 0;
+let camPitch = 0;
+let wasLocked = false;   // le monde peut verrouiller les commandes (on dort : places/bedroom.js)
+
+// ==========================================
+// GARDE-FOU FBX : un même fichier n'est téléchargé et décodé qu'UNE seule fois (les copies suivantes sont
+// instantanées), et un fichier introuvable (404) n'est pas redemandé en boucle. Sans ça, une animation manquante
+// faisait recharger et redécoder un avatar de 40 Mo à chaque tentative (gels de 2 à 5 secondes).
+// ==========================================
+
+try {
+  const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
+  const SU = await import('three/examples/jsm/utils/SkeletonUtils.js');
+  const cloneObj = (SU.SkeletonUtils && SU.SkeletonUtils.clone) || SU.clone;
+
+  if (FBXLoader && cloneObj && !FBXLoader.prototype.__btCache) {
+    FBXLoader.prototype.__btCache = true;
+    const origLoad = FBXLoader.prototype.load;
+    const entries = new Map();   // url -> { state: 'loading' | 'ok' | 'fail', pristine, anims, err, waiters }
+
+    const copyOf = (en) => {
+      const c = cloneObj(en.pristine);
+      c.animations = en.anims;
+      return c;
+    };
+
+    FBXLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+      let key;
+      try { key = new URL(url, window.location.href).href; }
+      catch (e) { return origLoad.call(this, url, onLoad, onProgress, onError); }
+
+      const manager = this.manager;
+      let en = entries.get(key);
+
+      // Déjà connu : on répond sans réseau ni décodage (en prévenant le LoadingManager pour que les barres de chargement avancent)
+      if (en && en.state !== 'loading') {
+        manager.itemStart(key);
+        setTimeout(() => {
+          if (en.state === 'ok') {
+            try { onLoad && onLoad(copyOf(en)); } finally { manager.itemEnd(key); }
+          } else {
+            if (onError) onError(en.err);
+            manager.itemError(key); manager.itemEnd(key);
+          }
+        }, 0);
+        return;
+      }
+
+      // Déjà en cours de chargement : on attend le même résultat
+      if (en && en.state === 'loading') {
+        manager.itemStart(key);
+        en.waiters.push({ onLoad, onError, manager });
+        return;
+      }
+
+      // Premier appel : vrai chargement
+      en = { state: 'loading', pristine: null, anims: null, err: null, waiters: [] };
+      entries.set(key, en);
+
+      origLoad.call(this, url, function (obj) {
+        en.pristine = cloneObj(obj);       // copie intacte, avant que l'appelant ne modifie l'original
+        en.anims = obj.animations;
+        en.state = 'ok';
+        try { onLoad && onLoad(obj); } finally {
+          en.waiters.splice(0).forEach(w => {
+            try { w.onLoad && w.onLoad(copyOf(en)); } finally { w.manager.itemEnd(key); }
+          });
+        }
+      }, onProgress, function (err) {
+        en.state = 'fail';
+        en.err = err;
+        console.warn('[BT] fichier FBX introuvable ou illisible (ne sera plus redemandé) :', key);
+        if (onError) onError(err);
+        en.waiters.splice(0).forEach(w => {
+          if (w.onError) w.onError(err);
+          w.manager.itemError(key); w.manager.itemEnd(key);
+        });
+      });
+    };
+  }
+} catch (e) {
+  console.warn('[BT] garde-fou FBX non installé :', e);
+}
+
+// ==========================================
+// STORE (petites sauvegardes des objets : essence des véhicules, inventaire, objets au sol)
+// + VERROUS (un lieu peut bloquer les commandes du joueur : window.BTLocks.add('nom') / .delete('nom'))
+// ==========================================
+// Tout est rangé dans bt_player_state.misc, donc dans ton export / import JSON.
+window.Illusion = window.Illusion || {};
+window.BTLocks = window.BTLocks || new Set();
+// Les lieux (bathroom.js...) demandent le moteur d'objets avec Illusion.whenItems(fn) : fn est appelée dès qu'il est prêt (ou tout de suite).
+window.Illusion.whenItems = function (fn) {
+  const B = window.Illusion;
+  if (B.items) { try { fn(B.items); } catch (e) { console.warn('[items] whenItems', e); } }
+  else (B._itemQ = B._itemQ || []).push(fn);
+};
+(function () {
+  const KEY = 'bt_player_state';
+  function rd() {
+    try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.worlds && typeof o.worlds === 'object') return o; } catch (e) { /* illisible */ }
+    return { version: 1, last: null, worlds: {} };
+  }
+  window.Illusion.store = {
+    get(key, def) { const m = rd().misc; return m && key in m ? m[key] : def; },
+    set(key, val) { try { const s = rd(); s.misc = s.misc || {}; s.misc[key] = val; localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* plein ou refusé */ } }
+  };
+})();
+
+let world;
+
+try {
+
+  const worldModule = await import(
+    new URL(worldPath, window.location.href).href
+  );
+
+  if (typeof worldModule.buildWorld !== 'function') {
+    throw new Error(
+      'Le fichier du décor doit exporter buildWorld(scene).'
+    );
+  }
+
+ const setView = (yaw, pitch) => {
+  camYaw = yaw || 0;
+  camPitch = pitch || 0;
+  camera.rotation.y = camYaw;
+  camera.rotation.x = camPitch;
+};
+
+ window.IllusionSnow = snow;   // les lieux (store.js...) s'en servent pour couper la neige à l'intérieur
+ world = worldModule.buildWorld(scene, {
+  camera,
+  renderer,
+  snow,
+  setView,
+  // Vue du joueur (lecture / écriture) : sert à la conduite
+  view: {
+    get: () => ({ yaw: camYaw, pitch: camPitch }),
+    set: setView
+  },
+  input,
+  action
+});
+
+  // Compile tous les shaders maintenant (écran de chargement) plutôt qu'au moment où un objet apparaît à l'écran
+  try { renderer.compile(scene, camera); } catch (e) { console.warn('[BT] précompilation ignorée :', e); }
+
+} catch (error) {
+
+  console.error('Erreur de chargement du décor :', error);
+
+  const panel = document.getElementById('errorPanel');
+
+  panel.style.display = 'flex';
+
+  panel.textContent =
+    'Impossible de charger le décor : ' +
+    worldFile +
+    '\n\n' +
+    error.message;
+}
+
+// ==========================================
+// 5. JOYSTICKS
+// ==========================================
+
+let jLx = 0;
+let jLy = 0;
+let jRx = 0;
+let jRy = 0;
+
+function setupJoy(id, callback) {
+
+  const cv = document.getElementById(id);
+
+  let active = false;
+  let bx = 0;
+  let by = 0;
+
+  function position(e) {
+
+    const r = cv.getBoundingClientRect();
+
+    return {
+      x: (e.clientX - r.left) * cv.width / r.width,
+      y: (e.clientY - r.top) * cv.height / r.height
+    };
+  }
+
+  function start(e) {
+
+    e.preventDefault();
+
+    const p = position(e);
+
+    bx = p.x;
+    by = p.y;
+
+    active = true;
+
+    cv.setPointerCapture(e.pointerId);
+  }
+
+  function move(e) {
+
+    if (!active) return;
+
+    e.preventDefault();
+
+    const p = position(e);
+
+    let x = (p.x - bx) / 45;
+    let y = (p.y - by) / 22;
+
+    const length = Math.hypot(x, y);
+
+    if (length > 1) {
+      x /= length;
+      y /= length;
+    }
+
+    callback(x, y);
+  }
+
+  function end() {
+    active = false;
+    callback(0, 0);
+  }
+
+  cv.addEventListener('pointerdown', start);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('lostpointercapture', end);
+}
+
+setupJoy('jL', (x, y) => {
+  jLx = x;
+  jLy = y;
+});
+
+setupJoy('jR', (x, y) => {
+  jRx = x;
+  jRy = y;
+});
+
+// ==========================================
+// 6. JOYSTICK DESIGN
+// ==========================================
+
+function drawJoy(id, dx, dy) {
+
+  const cv = document.getElementById(id);
+  const ctx = cv.getContext('2d');
+
+  ctx.clearRect(0, 0, 120, 60);
+
+  ctx.fillStyle = '#25232b';
+
+  ctx.beginPath();
+  ctx.ellipse(60, 30, 55, 25, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#665b59';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  const x = 60 + dx * 38;
+  const y = 30 + dy * 16;
+
+  const gradient = ctx.createRadialGradient(
+    x - 3, y - 3, 1,
+    x, y, 15
+  );
+
+  gradient.addColorStop(0, '#c6bdb2');
+  gradient.addColorStop(1, '#655d57');
+
+  ctx.fillStyle = gradient;
+
+  ctx.beginPath();
+  ctx.ellipse(x, y, 14, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ==========================================
+// 7. CAMERA
+// ==========================================
+
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+
+canvas.addEventListener('pointerdown', e => {
+
+  if (e.pointerType === 'mouse') {
+
+    dragging = true;
+
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+
+  if (!dragging) return;
+
+  camYaw -= (e.clientX - lastX) * 0.004;
+  camPitch -= (e.clientY - lastY) * 0.003;
+
+  camPitch = THREE.MathUtils.clamp(
+    camPitch, -1, 1
+  );
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+canvas.addEventListener('pointerup', () => {
+  dragging = false;
+});
+
+canvas.addEventListener('pointercancel', () => {
+  dragging = false;
+});
+
+// ==========================================
+// 7b. SAVED POSITION (cache navigateur + export JSON)
+// ==========================================
+
+const SAVE_KEY = 'bt_player_state';
+const SPAWN = {
+  x: camera.position.x,
+  y: camera.position.y,
+  z: camera.position.z,
+  yaw: 0,
+  pitch: 0
+};
+
+function readState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    if (obj && obj.worlds && typeof obj.worlds === 'object') return obj;
+  } catch (error) {
+    console.warn('Sauvegarde illisible :', error);
+  }
+  return { version: 1, last: null, worlds: {} };
+}
+
+function writeState(state) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.warn('Sauvegarde impossible :', error);
+  }
+}
+
+function currentPose() {
+  return {
+    x: +camera.position.x.toFixed(3),
+    y: +camera.position.y.toFixed(3),
+    z: +camera.position.z.toFixed(3),
+    yaw: +camYaw.toFixed(4),
+    pitch: +camPitch.toFixed(4)
+  };
+}
+
+function applyPose(p) {
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
+
+  camera.position.set(p.x, Number.isFinite(p.y) ? p.y : 1.7, p.z);
+  camYaw = Number.isFinite(p.yaw) ? p.yaw : 0;
+  camPitch = THREE.MathUtils.clamp(Number.isFinite(p.pitch) ? p.pitch : 0, -1, 1);
+
+  camera.rotation.y = camYaw;
+  camera.rotation.x = camPitch;
+  return true;
+}
+
+function saveNow() {
+
+  // Le monde peut ajouter son état (étage, rue...) ou refuser de sauvegarder
+  // (ex. pendant le trajet en ascenseur) en renvoyant false.
+  let extra = null;
+
+  if (world && typeof world.getSaveState === 'function') {
+    try {
+      extra = world.getSaveState();
+    } catch (error) {
+      extra = null;
+    }
+    if (extra === false) return;
+  }
+
+  const state = readState();
+  state.version = 2;
+  state.last = worldFile;
+  state.worlds[worldFile] = Object.assign(currentPose(), {
+    t: Date.now(),
+    extra: extra
+  });
+  writeState(state);
+}
+
+function applyWorldState(saved) {
+  if (world && typeof world.applySaveState === 'function') {
+    try {
+      world.applySaveState(saved ? (saved.extra || null) : null, saved || null);
+    } catch (error) {
+      console.warn('Etat du monde non restauré :', error);
+    }
+  }
+}
+
+// Restauration au chargement (?spawn=start pour forcer le point de depart)
+
+if (params.get('spawn') !== 'start') {
+  const saved = readState().worlds[worldFile];
+  if (applyPose(saved)) applyWorldState(saved);
+}
+
+// Sauvegarde automatique : toutes les secondes si on a bouge, et en quittant la page
+
+let saveClock = 0;
+let lastSaved = '';
+
+function savePosition(dt) {
+  saveClock += dt;
+  if (saveClock < 1) return;
+  saveClock = 0;
+
+  // (clé = position + état du monde : dans le rêve la caméra ne bouge pas, mais l'état du rêve oui)
+  let worldKey = '';
+  try { if (world && typeof world.getSaveState === 'function') worldKey = JSON.stringify(world.getSaveState()); } catch (error) {}
+  const key = JSON.stringify(currentPose()) + worldKey;
+  if (key === lastSaved) return;
+
+  lastSaved = key;
+  saveNow();
+}
+
+window.addEventListener('pagehide', saveNow);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveNow();
+});
+
+// API pour ton export / import JSON existant
+
+window.Illusion = window.Illusion || {};
+
+Object.assign(window.Illusion, {
+
+  // A mettre dans ton JSON d'export : player: Illusion.getPlayerState()
+  getPlayerState() {
+    saveNow();
+    return readState();
+  },
+
+  // A appeler quand tu importes un JSON : Illusion.setPlayerState(data.player)
+  setPlayerState(state) {
+    if (!state || !state.worlds) return;
+    writeState(state);
+    if (typeof loadEconomy === 'function') loadEconomy();
+    window.dispatchEvent(new Event('bt-state-loaded'));
+    const saved = state.worlds[worldFile];
+    if (applyPose(saved)) applyWorldState(saved);
+  },
+
+  resetPosition() {
+    const state = readState();
+    delete state.worlds[worldFile];
+    writeState(state);
+    applyPose(SPAWN);
+    applyWorldState(null);
+    lastSaved = '';
+  }
+});
+
+document.getElementById('resetPosBtn')
+.addEventListener('click', () => {
+
+  window.Illusion.resetPosition();
+
+  const button = document.getElementById('resetPosBtn');
+  button.textContent = 'DONE';
+
+  setTimeout(() => {
+    button.textContent = 'RESET POSITION';
+  }, 1200);
+});
+
+
+// ==========================================
+// 7b. ECONOMIE (monnaie "chat") + VIE (coeur)
+// ==========================================
+//
+// MONNAIE (visible) :  Illusion.money.get() / add(n) / spend(n) / find(n) / canAfford(n)
+// PRIX :               Illusion.prices.delivery(distance) / fuel(litres) / taxi(distance) / fine(kind)
+// VIE (cachee) :       Illusion.life.hurt(n, 'cause') / heal(n) / eat(n) / sleep(true|false) / fun(n)
+//                      (le joueur ne voit que le coeur : jamais comment il se remplit ou se vide)
+//
+// Tout est sauvegarde dans bt_player_state.economy, donc inclus dans ton export / import JSON.
+
+const PRICES = {
+  DELIVERY_MIN: 3,          // livraison la plus courte
+  DELIVERY_MAX: 10,         // livraison la plus longue
+  DELIVERY_NEAR: 30,        // distance (unites du monde) <= a ca : prix mini
+  DELIVERY_FAR: 400,        // distance >= a ca : prix maxi
+  FUEL_PER_LITRE: 1,          // (la station de Lou : 1 pièce le litre)
+  TAXI_BASE: 2,
+  TAXI_PER_100: 2,          // + 2 monnaies par 100 unites
+  TAXI_MAX: 25,
+  FINES: { speeding: 5, parking: 3, red_light: 6, trespass: 8, default: 4 }
+};
+
+const prices = {
+  // 3 a 10 monnaies selon la distance
+  delivery(dist) {
+    const t = THREE.MathUtils.clamp((dist - PRICES.DELIVERY_NEAR) / (PRICES.DELIVERY_FAR - PRICES.DELIVERY_NEAR), 0, 1);
+    return Math.round(PRICES.DELIVERY_MIN + t * (PRICES.DELIVERY_MAX - PRICES.DELIVERY_MIN));
+  },
+  fuel(litres) { return Math.ceil(litres * PRICES.FUEL_PER_LITRE); },
+  taxi(dist) {
+    return Math.min(PRICES.TAXI_MAX, Math.ceil(PRICES.TAXI_BASE + (dist / 100) * PRICES.TAXI_PER_100));
+  },
+  fine(kind) { return PRICES.FINES[kind] || PRICES.FINES.default; },
+  table: PRICES
+};
+
+const ECO_DEFAULT = { money: 0, life: 85, hunger: 20, fatigue: 20 };
+let eco = Object.assign({}, ECO_DEFAULT);
+let ecoDirty = false;
+let ecoSaveClock = 0;
+let sleeping = false;
+
+function loadEconomy() {
+  const saved = readState().economy;
+  eco = Object.assign({}, ECO_DEFAULT, saved && typeof saved === 'object' ? saved : {});
+  ['money', 'life', 'hunger', 'fatigue'].forEach(k => { if (!Number.isFinite(eco[k])) eco[k] = ECO_DEFAULT[k]; });
+  eco.money = Math.floor(eco.money);          // peut être négatif (dette chez Lou...)
+  eco.life = THREE.MathUtils.clamp(eco.life, 0, 100);
+  renderMoney(false);
+  renderLife();
+}
+
+function saveEconomy() {
+  const state = readState();
+  state.economy = { money: eco.money, life: +eco.life.toFixed(2), hunger: +eco.hunger.toFixed(2), fatigue: +eco.fatigue.toFixed(2) };
+  writeState(state);
+  ecoDirty = false;
+}
+
+// ----- MONNAIE -----
+
+function renderMoney() {}   // plus d'affichage
+
+const money = {
+  get() { return eco.money; },
+  canAfford(n) { return eco.money >= n; },
+  add(n, reason) {
+    n = Math.floor(n); if (!n) return eco.money;
+    eco.money = eco.money + n;
+    ecoDirty = true; renderMoney(true, n);
+    window.dispatchEvent(new CustomEvent('bt-money', { detail: { delta: n, total: eco.money, reason: reason || '' } }));
+    return eco.money;
+  },
+  // Renvoie false (et ne retire rien) si le joueur n'a pas assez
+  spend(n, reason) {
+    n = Math.ceil(n);
+    if (n <= 0) return true;
+    if (eco.money < n) return false;
+    money.add(-n, reason);
+    return true;
+  },
+  // Paiement À CRÉDIT : l'argent peut passer sous zéro, mais pas au-delà de -limit (ex. Lou accepte jusqu'à -30)
+  // Renvoie false (et ne retire rien) si ça dépasserait la limite.
+  charge(n, reason, limit) {
+    n = Math.ceil(n);
+    if (n <= 0) return true;
+    if (eco.money - n < -(limit || 0)) return false;
+    money.add(-n, reason);
+    return true;
+  },
+  debt() { return Math.max(0, -eco.money); },
+  // Pour les pieces trouvees dans un tiroir, un manteau, par terre... (donne un petit plaisir cache)
+  find(n, reason) { money.add(n, reason || 'found'); life.fun(Math.min(6, 1 + n)); return eco.money; },
+  set(n) { eco.money = Math.floor(n); ecoDirty = true; renderMoney(true); }
+};
+
+// ----- VIE -----
+
+function renderLife() {}   // plus de coeur à l'écran
+
+const hurtFlash = document.getElementById('hurtFlash');
+
+function flashHurt(power) {
+  hurtFlash.style.transition = 'none';
+  hurtFlash.style.opacity = String(Math.min(1, 0.35 + power / 40));
+  void hurtFlash.offsetWidth;
+  hurtFlash.style.transition = 'opacity 0.7s ease-out';
+  hurtFlash.style.opacity = '0';
+}
+
+function setLife(v) {
+  eco.life = THREE.MathUtils.clamp(v, 0, 100);
+  ecoDirty = true;
+  renderLife();
+}
+
+const life = {
+  get() { return eco.life; },
+  set: setLife,
+
+  // Degats : attaque, chute, voiture...   cause = 'attack' | 'fall' | 'car' | 'evelyn' ...
+  hurt(n, cause) {
+    if (!(n > 0)) return;
+    setLife(eco.life - n);
+    flashHurt(n);
+    window.dispatchEvent(new CustomEvent('bt-hurt', { detail: { amount: n, cause: cause || '', life: eco.life } }));
+    if (eco.life <= 0) onLifeZero(cause);
+  },
+  heal(n) { if (n > 0) setLife(eco.life + n); },
+
+  // Manger : baisse la faim et redonne un peu de vie (n = intensite du repas, ex. 10 snack, 35 vrai repas)
+  eat(n) { eco.hunger = Math.max(0, eco.hunger - n * 1.6); life.heal(n * 0.5); ecoDirty = true; },
+
+  // Dormir : sleep(true) au coucher, sleep(false) au reveil (ou bien le monde expose isSleeping())
+  sleep(on) { sleeping = !!on; },
+
+  // Repos complet apres une nuit : rest(heures, qualite)  (qualite 1 = lit normal, 0.6 = banc de prison, 1.3 = lit luxueux)
+  rest(hours, quality) {
+    const q = (quality == null ? 1 : quality) * Math.min(1, (hours || 8) / 8);
+    eco.fatigue = Math.max(0, eco.fatigue - 85 * q);
+    eco.hunger = Math.min(100, eco.hunger + 12 * (hours || 8) / 8);   // on se reveille avec faim
+    life.heal(30 * q);
+    ecoDirty = true;
+  },
+
+  // Plaisir : acheter un objet qui plait, trouver un objet, regarder la TV...
+  fun(n) { life.heal(n); },
+
+  needs() { return { hunger: eco.hunger, fatigue: eco.fatigue }; }
+};
+
+function onLifeZero(cause) {
+  window.dispatchEvent(new CustomEvent('bt-life-zero', { detail: { cause: cause || '' } }));
+  // Comportement par defaut (a remplacer par ton ecran "hopital" / game over / reveil dans la chambre) :
+  // on perd la moitie de la monnaie et on repart avec un peu de vie, fatigue/faim remises a un niveau moyen.
+  if (eco.money > 0) eco.money = Math.floor(eco.money / 2);   // (une dette reste une dette)
+  renderMoney(true);
+  eco.hunger = 40; eco.fatigue = 40;
+  setLife(35);
+}
+
+// ----- BOUCLE (appelee dans animate) -----
+
+let fallStartY = null;
+let prevY = null;
+let lifeTick = 0;
+
+function economyUpdate(dt) {
+  const isSleeping = sleeping || !!(world && typeof world.isSleeping === 'function' && world.isSleeping());
+
+  // Besoins caches : ~25 min pour avoir tres faim, ~35 min pour etre epuise (temps reel)
+  if (isSleeping) {
+    eco.fatigue = Math.max(0, eco.fatigue - dt * 1.6);
+    eco.hunger += dt * 0.025;
+  } else {
+    eco.hunger = Math.min(100, eco.hunger + dt * 0.055);
+    eco.fatigue = Math.min(100, eco.fatigue + dt * 0.04);
+  }
+
+  lifeTick += dt;
+  if (lifeTick >= 1) {
+    const step = lifeTick; lifeTick = 0;
+    // Qui a faim ou qui est epuise perd de la vie, doucement
+    const starving = eco.hunger > 75, exhausted = eco.fatigue > 80;
+    if (starving || exhausted) {
+      const loss = (starving ? 0.25 : 0) + (exhausted ? 0.2 : 0);
+      setLife(eco.life - loss * step);
+      if (eco.life <= 0) onLifeZero(starving ? 'hunger' : 'fatigue');
+    } else if (isSleeping) {
+      setLife(eco.life + 1.2 * step);               // le sommeil soigne
+    } else if (eco.hunger < 50 && eco.fatigue < 55) {
+      setLife(eco.life + 0.05 * step);              // bien repose et nourri : tres lente remontee
+    }
+    ecoDirty = true;
+  }
+
+  // Chute de hauteur : degats a l'atterrissage (ignore pendant ascenseur / camion / chambre verrouillee)
+  const y = camera.position.y;
+  const ignore = isSleeping || (world && (world.controlsLocked || (typeof world.isDriving === 'function' && world.isDriving())));
+  if (prevY !== null && !ignore && dt > 0) {
+    const vy = (y - prevY) / dt;
+    if (vy < -8) { if (fallStartY === null) fallStartY = prevY; }
+    else if (fallStartY !== null) {
+      const drop = fallStartY - y; fallStartY = null;
+      if (drop > 4) life.hurt((drop - 4) * 7, 'fall');
+    }
+  } else { fallStartY = null; }
+  prevY = y;
+
+  itemsApi.update(dt);
+
+  ecoSaveClock += dt;
+  if (ecoSaveClock > 2) { ecoSaveClock = 0; if (ecoDirty) saveEconomy(); }
+}
+
+loadEconomy();
+window.addEventListener('pagehide', () => { if (ecoDirty) saveEconomy(); });
+
+// (en attendant que les lieux appellent cette API : commandes de test dans la console F12)
+window.Illusion.money = money;
+window.Illusion.life = life;
+window.Illusion.prices = prices;
+
+// ==========================================================================================
+// OBJETS : tout le moteur (inventaire, objets au sol, main droite, ramassage, coups) est dans engine/items.js
+// (commun à tous les lieux). Pour ajouter un objet ou en poser dans un lieu : lis l'en-tête de engine/items.js.
+// ==========================================================================================
+const { setupItems } = await import('./engine/items.js');
+
+// ----- OBJETS (inventaire + objets au sol) -----
+const itemsApi = setupItems({
+  scene, camera, worldFile,
+  store: window.Illusion.store,
+  // pas de lancer / ramassage quand on conduit, qu'on dort ou que le lieu bloque les commandes
+  isBusy: () => !!(world && (world.controlsLocked || (typeof world.isDriving === 'function' && world.isDriving()))) || window.BTLocks.size > 0
+});
+window.Illusion.items = itemsApi;
+(window.Illusion._itemQ || []).splice(0).forEach(function (fn) { try { fn(itemsApi); } catch (e) { console.warn('[items] whenItems', e); } });
+window.IllusionCamera = camera;          // (le lit de Lou, la station... retrouvent la caméra et le canvas sans qu'outside.js les passe)
+window.BTCanvas = canvas;
+window.Illusion.toast = itemsApi.toast;
+
+// ==========================================
+// 8. HUD INTERACTIONS
+// ==========================================
+
+// HOME
+
+document.getElementById('homeButton')
+.addEventListener('click', () => {
+
+  saveNow();
+
+  sessionStorage.setItem('bt_intro_position', '0');
+
+  window.location.href = 'index.html';
+});
+
+// PANELS
+
+const panels = [
+  'coordPanel',
+  'itemPanel'
+];
+
+function togglePanel(panelId) {
+
+  const selectedPanel = document.getElementById(panelId);
+
+  const isAlreadyOpen =
+    selectedPanel.style.display === 'block';
+
+  panels.forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+
+  selectedPanel.style.display =
+    isAlreadyOpen ? 'none' : 'block';
+
+}
+
+document.getElementById('positionButton')
+.addEventListener('click', () => {
+  togglePanel('coordPanel');
+});
+
+document.getElementById('itemButton')
+.addEventListener('click', () => {
+  togglePanel('itemPanel');
+});
+
+// CLOSE PANELS
+
+document.querySelectorAll('.panel-close[data-close]').forEach(button => {
+
+  button.addEventListener('click', () => {
+
+    document.getElementById(
+      button.dataset.close
+    ).style.display = 'none';
+  });
+
+});
+
+// COPY COORDINATES
+
+document.getElementById('copyBtn')
+.addEventListener('click', async () => {
+
+  const p = camera.position;
+
+  const text =
+    `X:${p.x.toFixed(2)} Y:${p.y.toFixed(2)} Z:${p.z.toFixed(2)}`;
+
+  try {
+
+    await navigator.clipboard.writeText(text);
+
+    document.getElementById('copyBtn').textContent = 'COPIED';
+
+    setTimeout(() => {
+      document.getElementById('copyBtn').textContent = 'COPY';
+    }, 1200);
+
+  } catch(error) {
+
+    console.error('Clipboard unavailable:', error);
+
+  }
+});
+
+// ==========================================
+// 9. RESIZE
+// ==========================================
+
+function resize() {
+
+  const w = window.innerWidth;
+  const h = Math.max(1, window.innerHeight - 70);
+
+  renderer.setSize(w, h);
+
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+// ==========================================
+// 10. ANIMATION
+// ==========================================
+
+const clock = new THREE.Clock();
+
+// --- Diagnostic : ajoute ?perf=1 à l'adresse pour afficher FPS, appels de dessin, triangles, mémoire GPU.
+// Dans tous les cas, un gel de plus de 200 ms est signalé dans la console avec le nombre de programmes shader
+// (si ce nombre monte au moment du gel, c'est une recompilation de shaders).
+let perfHud = null;
+if (params.get('perf')) {
+  perfHud = document.createElement('div');
+  perfHud.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99999;padding:4px 7px;border-radius:4px;' +
+    'background:rgba(0,0,0,.65);color:#9f9;font:11px/1.35 monospace;pointer-events:none;white-space:pre';
+  document.body.appendChild(perfHud);
+}
+let perfFrames = 0, perfT = performance.now(), lastProgs = 0, prevWork = 0;
+let slowAcc = 0, slowN = 0;
+let lastLoadRender = 0;   // pendant l'écran de chargement : on ne dessine le monde que 2 fois par seconde (loader.js)
+const joyLast = {};
+function drawJoyIfChanged(id, x, y) {
+  const k = x + ',' + y;
+  if (joyLast[id] === k) return;
+  joyLast[id] = k;
+  drawJoy(id, x, y);
+}
+
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.1);   // (0.05 avant : sous 20 images/s tout passait au ralenti)
+  const tf0 = performance.now();
+
+  // SKY FOLLOWS CAMERA
+
+  skySphere.position.copy(camera.position);
+
+  skyUniforms.uTime.value = clock.elapsedTime;
+
+  // CAMERA ROTATION (verrouillée pendant qu'on s'allonge / dort / se réveille)
+
+  const locked = !!(world && world.controlsLocked) || window.BTLocks.size > 0;
+  if (locked) {
+    wasLocked = true;
+  } else if (wasLocked) {
+    // Fin du verrouillage : on reprend la direction où la chambre a laissé la caméra
+    wasLocked = false;
+    camera.rotation.z = 0;
+    camYaw = camera.rotation.y;
+    camPitch = THREE.MathUtils.clamp(camera.rotation.x, -1, 1);
+  }
+  if (!locked) {
+    camera.rotation.y = camYaw;
+    camera.rotation.x = camPitch;
+  }
+
+  // FORWARD / BACKWARD
+
+  const forward = new THREE.Vector3(
+    -Math.sin(camYaw),
+    0,
+    -Math.cos(camYaw)
+  );
+
+  // LEFT / RIGHT
+
+  const right = new THREE.Vector3(
+    Math.cos(camYaw),
+    0,
+    -Math.sin(camYaw)
+  );
+
+  // Joystick gauche + clavier (ZQSD / WASD / flèches)
+  input.lx = THREE.MathUtils.clamp(jLx + (keys.right ? 1 : 0) - (keys.left ? 1 : 0), -1, 1);
+  input.ly = THREE.MathUtils.clamp(jLy + (keys.down ? 1 : 0) - (keys.up ? 1 : 0), -1, 1);
+
+  // Au volant, c'est le monde (le camion) qui déplace la caméra
+  const driving = !!(world && typeof world.isDriving === 'function' && world.isDriving());
+
+  if (!driving && !locked) {
+    camera.position.addScaledVector(
+      forward, -input.ly * 6.5 * dt
+    );
+
+    camera.position.addScaledVector(
+      right, input.lx * 6.5 * dt
+    );
+  }
+
+  // CONSTANT HEIGHT (sauf si le monde gère lui-même la hauteur : étages, collines...)
+
+  if (!(world && world.controlsHeight)) {
+    camera.position.y = 1.7;
+  }
+
+  // RIGHT JOYSTICK CAMERA ROTATION
+
+  if (!locked) {
+    camYaw -= jRx * 1.8 * dt;
+
+    camPitch = THREE.MathUtils.clamp(
+      camPitch - jRy * 1.2 * dt,
+      -1,
+      1
+    );
+  }
+
+  // COORDINATES
+
+  if (
+    document.getElementById('coordPanel').style.display === 'block'
+  ) {
+
+    document.getElementById('cx').textContent =
+      camera.position.x.toFixed(2);
+
+    document.getElementById('cy').textContent =
+      camera.position.y.toFixed(2);
+
+    document.getElementById('cz').textContent =
+      camera.position.z.toFixed(2);
+  }
+
+  // SHARED SNOW
+
+  snow.update(dt, clock.elapsedTime);
+
+  // WORLD UPDATE
+
+  const tw0 = performance.now();
+  if (world && typeof world.update === 'function') {
+    world.update(dt, clock.elapsedTime);
+  }
+  const tWorld = performance.now() - tw0;
+
+  // LES VÉHICULES SONT SOLIDES : à pied, on est repoussé (objects/vehicle.js : IllusionVehicles)
+  if (!driving && !locked && window.IllusionVehicles) {
+    try { window.IllusionVehicles.pushPlayer(camera.position, 0.35); } catch (e) { /* ignore */ }
+  }
+
+  // SAVE POSITION (après le monde, pour enregistrer la vraie hauteur)
+
+  savePosition(dt);
+  economyUpdate(dt);
+
+  const tr0 = performance.now();
+  // Pendant le rêve (places/immeuble/dreambedroom.js) un canvas plein écran couvre le jeu : inutile de le dessiner dessous
+  // Tant que l'écran de chargement (loader.js) est affiché, personne ne voit le monde : on ne le dessine que 2 fois par seconde
+  // (les programmes de rendu se préparent quand même, sans ralentir le chargement ni le test de fluidité du loader).
+  const loadingNow = !!(window.BTLoad && window.BTLoad.active && window.BTLoad.active());
+  if (!(window.IllusionDream && window.IllusionDream.active) && !(loadingNow && tr0 - lastLoadRender < 500)) {
+    renderer.render(scene, camera);
+    if (loadingNow) lastLoadRender = tr0;
+  }
+  const tRender = performance.now() - tr0;
+
+  // --- Mesure : gels, diagnostic, résolution adaptative
+  const info = renderer.info;
+  const progs = info.programs ? info.programs.length : 0;
+  const work = performance.now() - tf0;
+  if (rawDt > 0.2 && rawDt < 5) {
+    // Qui a bloqué ? 'hors animate' grand = un chargement/décodage asynchrone (FBX, JSON, image) a bloqué la page.
+    // 'world.update' grand = c'est le code d'un lieu/avatar. 'render' grand = trop de dessin pour le processeur.
+    // (log « BT-perf » retiré : il spammait la console à chaque gel)
+  }
+  prevWork = work;
+  lastProgs = progs;
+
+  if (rawDt < 0.5) { slowAcc += rawDt; slowN++; }
+  if (slowN >= 90) {                         // ~1,5 s de mesure
+    const avg = slowAcc / slowN;
+    slowAcc = 0; slowN = 0;
+    const pr = renderer.getPixelRatio();
+    if (avg > 0.028 && pr > 0.75) {          // moins de ~36 images/s : on baisse la résolution d'un cran
+      renderer.setPixelRatio(Math.max(0.75, pr - 0.25));
+      resize();
+    }
+  }
+
+  if (perfHud) {
+    perfFrames++;
+    const now = performance.now();
+    if (now - perfT > 500) {
+      perfHud.textContent =
+        Math.round(perfFrames * 1000 / (now - perfT)) + ' fps  (res x' + renderer.getPixelRatio().toFixed(2) + ')\n' +
+        'calls ' + info.render.calls + '  tris ' + info.render.triangles + '\n' +
+        'geo ' + info.memory.geometries + '  tex ' + info.memory.textures + '  prog ' + progs;
+      perfFrames = 0; perfT = now;
+    }
+  }
+
+  // JOYSTICKS (redessinés seulement quand ils bougent)
+
+  drawJoyIfChanged('jL', jLx, jLy);
+  drawJoyIfChanged('jR', jRx, jRy);
+}
+
+animate();
+
+</script>
+</body>
+</html>
+

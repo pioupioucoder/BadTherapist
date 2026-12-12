@@ -1,0 +1,16 @@
+{
+  "type": "album",
+  "title": "Album",
+  "author": "",
+  "folder": "images/album/",
+  "cover": {
+    "color": "#7a1620",
+    "accent": "#d9b25f",
+    "textColor": "#f6dfae",
+    "symbol": "frame",
+    "image": "images/album-cover.svg"
+  },
+  "pages": [
+    ""
+  ]
+}
